@@ -25,9 +25,6 @@ services:
       ConnectionStrings__UserManagementDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=UserManagement;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
-    extra_hosts:
-      # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).
-      - "host.docker.internal:host-gateway"
     networks:
       - breakingthebeat
 
@@ -45,11 +42,31 @@ services:
       ConnectionStrings__MusicQualityControlDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicQualityControl;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
-    extra_hosts:
-      # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).
-      - "host.docker.internal:host-gateway"
+      ConnectionStrings__RabbitMq: "amqp://${RABBITMQ_USER:-btb}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in apps/.env}@rabbitmq:5672/"
     networks:
       - breakingthebeat
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672" # Management UI: http://localhost:15672
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:-btb}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in apps/.env}"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - breakingthebeat
+
+volumes:
+  rabbitmq-data:
 
 networks:
   # Created by Database/Postgres/compose.yaml; start the database first.
