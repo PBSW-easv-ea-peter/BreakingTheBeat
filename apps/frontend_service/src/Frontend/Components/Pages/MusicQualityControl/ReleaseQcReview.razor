@@ -358,7 +358,7 @@
             return;
 
         await Http.PostAsJsonAsync(
-            $"api/qc/releases/{ReleaseId}/approve",
+            $"http://localhost:8081/api/qc/releases/{ReleaseId}/approve",
             _review);
 
         Navigation.NavigateTo("/music-qc");
@@ -367,7 +367,7 @@
     private async Task ReturnForFixes()
     {
         await Http.PostAsJsonAsync(
-            $"api/qc/releases/{ReleaseId}/return-for-fixes",
+            $"http://localhost:8081/api/qc/releases/{ReleaseId}/return-for-fixes",
             _review);
 
         Navigation.NavigateTo("/music-qc");

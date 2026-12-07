@@ -86,7 +86,7 @@
         try
         {
             var items = await Http.GetFromJsonAsync<List<ReleaseQcQueueItemResponse>>(
-                "api/qc/releases")
+                "http://localhost:8081/api/qc/releases")
                 ?? [];
 
             _awaitingQc = items.Select(x => new QcReleaseDto(
