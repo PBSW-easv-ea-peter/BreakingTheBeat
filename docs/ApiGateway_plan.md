@@ -33,7 +33,7 @@ Controllerne er allerede rent opdelt pr. modul (ingen controller importerer fra 
 
 1. **Spike — udført 2026-12-08, valg: Ocelot.** Ocelot 25.0.3 har native `net10.0`-target. Verificeret i engangsprojekt: route-prioritet (`/api/qc/*` før catch-all), JWT pr. route (401 uden/ugyldig token, 200 med gyldig), public `POST /api/auth/login` uden auth, `Authorization` videresendes uændret, `X-Correlation-Id` videresendes via `RequestIdKey` (genereres hvis den mangler), nede downstream → 502. Bemærk: nyere Ocelot bruger `AuthenticationProviderKeys` (array) — ældre tutorials bruger `AuthenticationProviderKey`.
 
-2a. **API-gateway foran nuværende `Gateway`** *(detaljeret — næste PR)*
+2a. **API-gateway foran nuværende `Gateway`** *(udført 2026-12-08 — stacked PR på #4)*
    1. **Nyt projekt `apps/api_gateway_service/src/ApiGateway`** — tyndt, ingen referencer til domænemoduler. Pakker: `Ocelot`, `Microsoft.AspNetCore.Authentication.JwtBearer`, Serilog.
    2. **Routes (`ocelot.json`):**
       - `POST /api/auth/login` → `gateway:8080`, ingen auth (eneste public endpoint; alle 17 controllers har `[Authorize]`, login er undtagelsen).
@@ -49,8 +49,14 @@ Controllerne er allerede rent opdelt pr. modul (ingen controller importerer fra 
       - `Components/Pages/MusicQualityControl/ReleaseQcReview.razor:361` og `:370`
    9. **OutboxWorker:** `QcApi:BaseUrl` peger i dag på `http://localhost:8080` (forkert). Sæt til `http://quality:8081` i compose/appsettings — direkte, ikke via gatewayen.
 
-2b. **Udskil `user-management-service`** *(overordnet — detaljeres når vi når hertil)*
-   Ny host med Auth/Role/User-controllers og JWT-udstedelse. Nøgler skal matche gatewayens validering. Ocelot: login + `/api/auth/*`, `/api/users/*`, roller → ny service.
+2b. **Udskil `user-management-service`** *(detaljeret — branch `feature/user-management-service`, stacked på 2a)*
+   1. **Flyt modulet** `gateway_service/src/Modules/UserManagement` → `user_management_service/src/UserManagement` (`git mv`, historik bevares). Identity, `JwtService` og de 6 features følger med.
+   2. **Ny host `user_management_service/src/UserManagementService`:** `AuthController`, `RoleController`, `UserController` og `Contracts/UserManagement/*` flyttes fra `Gateway`. `PostgresRole*`, logging behaviors og exception middleware **kopieres**. Dockerfile efter samme mønster.
+   3. **Skræl `Gateway`:** fjern Identity, `UserManagementDbContext`, `JwtService`, `UserManagementDb`-connection string og MediatR-registreringen af UserManagement. JWT-*validering* bliver (Gateway har stadig `[Authorize]`).
+   4. **Tests:** `AuthControllerTests`, `LoginUserHandlerTests`, `RegisterUserHandlerTests` flyttes fra `Gateway.Tests` til nyt `UserManagementService.Tests`.
+   5. **Ocelot:** `POST /api/auth/login` (public), `/api/auth/{everything}`, `/api/role`, `/api/users` og `/api/users/{everything}` → `user-management:8082`. Bemærk: `{everything}` matcher ikke den tomme sti, så `/api/users` skal have egen route.
+   6. **Compose:** `user-management` (intern port 8082) med `UserManagementDb` (`app_gateway`) og `Jwt__Key`. `gateway` mister `UserManagementDb`.
+   - **Verifikation:** login i browser, register (admin), brugerliste, roller; katalog og QC virker med token udstedt af den nye service; `dotnet build` + `dotnet test` grønne.
 
 2c. **Udskil `podcast-catalog-service`** *(overordnet)*
    Ny host med de 5 podcast-controllers. Ocelot: podcast-routes → ny service.
@@ -66,7 +72,10 @@ Controllerne er allerede rent opdelt pr. modul (ingen controller importerer fra 
 Uden for scope: RabbitMQ, QoS/circuit breaker, rate limiting, aggregation, Kubernetes, egne DB-roller pr. service.
 
 ## Åbne punkter
-- **CQRS (databasefaget) — SKAL tages stilling til, udskudt fra første omgang.** Afklar inden 2b–2d, da valget påvirker, hvordan hver service skæres (fx separate read-/write-modeller eller read-databaser pr. service, og om QC's `ReleaseQcQueueItem`-read-model er et eksisterende eksempel at bygge videre på).
+- **CQRS (databasefaget) — SKAL tages stilling til, afklares før 2d.** Kommando/query-adskillelse findes allerede via MediatR; spørgsmålet er en separat read-side. Alle kandidater handler om musikkataloget, så read-modellen bygges i `music-catalog-service` efter udskillelsen (DB-synopsen afleveres efter SI-synopsen, så rækkefølgen passer). Kandidater fra DB-synopsen:
+  - **A. Read-model i SQL** (denormaliseret tabel/view, triggers/stored procedures vs. applikation) — mest kontrollerede undersøgelse, ingen ny infrastruktur.
+  - **B. Read-model i MongoDB** (release som ét dokument, opdateret fra events) — passer bedst med SI, men kræver at "RabbitMQ uden for scope" revurderes.
+  - **C. Redis cache-aside** — lettest, men tyndest som CQRS.
 - **CORS:** hverken `Gateway` eller QualityService har CORS, og frontendens nginx proxyer ikke API-kald. WASM på `:8000` → API på `:8080` er cross-origin. **Baseline 2026-12-08 bekræfter det:** login, katalog og QC-kø svarer 200 via curl, men ingen svar har `Access-Control-Allow-Origin`, og preflight (`OPTIONS`) giver 405 på både `:8080` og `:8081`. Frontenden i compose kan altså ikke kalde API'et fra browseren i dag — det er en eksisterende fejl, ikke en regression fra 2a. Løses af 2a.4 (CORS i api-gateway). Bemærk: Ocelot skal håndtere preflight, før auth-middleware afviser `OPTIONS` uden token.
 - **`MusicQcOutboxProcessor`** er ikke registreret i DI og kalder `api/catalog/releases/...`-endpoints, der ikke findes. Død kode i dag — påvirker ikke 2a, men skal afklares i 2d.
 
