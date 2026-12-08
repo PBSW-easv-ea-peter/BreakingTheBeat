@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using System.Text;
-using FluentValidation;
 using Gateway.Infrastructure.Auth;
 using Gateway.Logging.Behaviors;
 using Gateway.Logging.Middleware;
@@ -29,19 +28,9 @@ using MusicCatalogContext.Infrastructure.UnitOfWorks;
 // using MusicQualityControl.Features.GetQcQueue;
 // using MusicQualityControl.Features.SubmitReleaseToQc;
 // using MusicQualityControl.Infrastructure;
-using PodcastCatalog.Domain.Entities;
-using PodcastCatalog.Features.Podcasts.Interfaces;
-using PodcastCatalog.Features.Podcasts.PodcastCore.Create;
-using PodcastCatalog.Features.Podcasts.PodcastCore.Get;
-using PodcastCatalog.Features.Podcasts.PodcastCore.GetAll;
-using PodcastCatalog.Features.Podcasts.PodcastCore.Update;
-using PodcastCatalog.Infrastructure;
-using PodcastCatalog.Infrastructure.Repositories;
 using Serilog;
 using Serilog.Enrichers.Span;
-using SharedKernel;
 using SharedKernel.Interfaces;
-using SharedKernel.Interfaces.Base;
 
 namespace Gateway
 {
@@ -76,7 +65,6 @@ namespace Gateway
             builder.Host.UseSerilog();
 
             var musicCatalogConnectionString = builder.Configuration.GetConnectionString("MusicCatalogDb");
-            var podcastCatalogConnectionString = builder.Configuration.GetConnectionString("PodcastCatalogDb");
             var musicQualityControlConnectionString = builder.Configuration.GetConnectionString("MusicQualityControlDb");
 
             builder.Services.AddScoped<PostgresRoleService>();
@@ -91,19 +79,6 @@ namespace Gateway
                     builder.Configuration.GetConnectionString("MusicCatalogDb")
                     ?? throw new InvalidOperationException(
                         "Connection string 'MusicCatalogDb' not found.");
-
-                options.UseNpgsql(connectionString);
-                options.AddInterceptors(interceptor);
-            });
-
-            builder.Services.AddDbContext<PodcastCatalogDbContext>((sp, options) =>
-            {
-                var interceptor = sp.GetRequiredService<PostgresRoleInterceptor>();
-
-                var connectionString =
-                    builder.Configuration.GetConnectionString("PodcastCatalogDb")
-                    ?? throw new InvalidOperationException(
-                        "Connection string 'PodcastCatalogDb' not found.");
 
                 options.UseNpgsql(connectionString);
                 options.AddInterceptors(interceptor);
@@ -163,19 +138,6 @@ namespace Gateway
             // builder.Services.AddScoped<IReleaseQcQueueItemRepository, ReleaseQcQueueItemRepository>();
 
 
-            // 5. Repositories (podcast)
-            builder.Services.AddScoped<IPodcastRepository, PodcastRepository>();
-            builder.Services.AddScoped<PodcastCatalog.Features.Contributors.IContributorRepository, PodcastCatalog.Infrastructure.Repositories.ContributorRepository>();
-            builder.Services.AddScoped<ICrudRepository<Language>, PodcastCatalog.Infrastructure.Repositories.LanguageRepository>();
-            builder.Services.AddScoped<IReadRepository<Category>, CategoryRepository>();
-            builder.Services.AddScoped<IReadRepository<ContributorRole>, ContributorRoleRepository>();
-            builder.Services.AddScoped<ICrudRepository<Contributor>, PodcastCatalog.Infrastructure.Repositories.ContributorRepository>();
-
-            // 6. Validators (podcast)
-            builder.Services.AddValidatorsFromAssemblyContaining<CreatePodcastValidator>();
-            builder.Services.AddValidatorsFromAssemblyContaining<UpdatePodcastValidator>();
-            builder.Services.AddValidatorsFromAssemblyContaining<GetPodcastValidator>();
-
             // 7. MediatR
             builder.Services.AddMediatR(cfg =>
             {
@@ -188,12 +150,6 @@ namespace Gateway
                 cfg.RegisterServicesFromAssembly(typeof(GetContributorRolesQuery).Assembly);
                 cfg.RegisterServicesFromAssembly(typeof(GetAllCountriesQuery).Assembly);
                 cfg.RegisterServicesFromAssembly(typeof(CreateLabelCommand).Assembly);
-
-                // Podcast
-                cfg.RegisterServicesFromAssembly(typeof(CreatePodcastHandler).Assembly);
-                cfg.RegisterServicesFromAssembly(typeof(UpdatePodcastHandler).Assembly);
-                cfg.RegisterServicesFromAssembly(typeof(GetPodcastHandler).Assembly);
-                cfg.RegisterServicesFromAssembly(typeof(GetAllPodcastsHandler).Assembly);
 
                 // Music QC
                 // cfg.RegisterServicesFromAssembly(typeof(SubmitReleaseToQcCommand).Assembly);
@@ -265,16 +221,6 @@ namespace Gateway
             }
 
 
-            if (podcastCatalogConnectionString is null)
-            {
-                Log.Warning("PodcastCatalog connection string not loaded");
-            }
-            else
-            {
-                Log.Information(
-                    "PodcastCatalog connection loaded: {ConnectionString}",
-                    SanitizeConnectionString(podcastCatalogConnectionString));
-            }
 
 
             try

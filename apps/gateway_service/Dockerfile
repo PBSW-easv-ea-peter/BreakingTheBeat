@@ -21,7 +21,6 @@ WORKDIR /src
 
 COPY ["global.json", "./"]
 COPY ["gateway_service/src/Gateway/Gateway.csproj", "gateway_service/src/Gateway/"]
-COPY ["gateway_service/src/Modules/PodcastCatalog/PodcastCatalog.csproj", "gateway_service/src/Modules/PodcastCatalog/"]
 COPY ["gateway_service/src/Modules/MusicCatalog/MusicCatalogContext.csproj", "gateway_service/src/Modules/MusicCatalog/"]
 COPY ["gateway_service/src/SharedKernel/SharedKernel.csproj", "gateway_service/src/SharedKernel/"]
 

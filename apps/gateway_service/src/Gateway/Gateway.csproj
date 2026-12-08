@@ -42,7 +42,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Modules\MusicCatalog\MusicCatalogContext.csproj" />
     <ProjectReference Include="..\Modules\MusicQualityControl\MusicQualityControl.csproj" />
-    <ProjectReference Include="..\Modules\PodcastCatalog\PodcastCatalog.csproj" />
   </ItemGroup>
 
 </Project>
