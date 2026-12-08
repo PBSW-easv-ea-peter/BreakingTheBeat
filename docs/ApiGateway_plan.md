@@ -59,7 +59,7 @@ Controllerne er allerede rent opdelt pr. modul (ingen controller importerer fra 
    6. **Compose:** `user-management` (intern port 8082) med `UserManagementDb` (`app_gateway`) og `Jwt__Key`. `gateway` mister `UserManagementDb`.
    - **Verifikation:** login i browser, register (admin), brugerliste, roller; katalog og QC virker med token udstedt af den nye service; `dotnet build` + `dotnet test` grønne.
 
-2c. **Udskil `podcast-catalog-service`** *(detaljeret — branch `feature/podcast-catalog-service`, stacked på #7)*
+2c. **Udskil `podcast-catalog-service`** *(udført 2026-12-08 — PR #8, stacked på #7)*
    Ingen krydskobling til MusicCatalog. Alle 5 controllers ligger under `api/podcasts/...`, så én route dækker servicen.
    1. **Flyt modulet** `gateway_service/src/Modules/PodcastCatalog` → `podcast_catalog_service/src/PodcastCatalog` (`git mv`). `SharedKernel`-interfaces kopieres ind i `PodcastCatalog/Shared/Interfaces`, og `using SharedKernel…` rettes i modulet; referencen til `SharedKernel.csproj` fjernes.
    2. **Ny host `podcast_catalog_service/src/PodcastCatalogService`:** de 5 controllers og `Contracts/Podcast/*` flyttes fra `Gateway`. Tværgående kode kopieres. DI flyttes fra Gateway: `PodcastCatalogDbContext`, 6 repositories, FluentValidation-validators, MediatR.
@@ -69,24 +69,39 @@ Controllerne er allerede rent opdelt pr. modul (ingen controller importerer fra 
    - **Bemærk:** der findes ingen podcast-tests; verifikation sker via API.
    - **Verifikation:** podcast-liste, detaljer, opret/opdatér/slet inkl. sæsoner og afsnit (testdata ryddes op); kategorier, sprog, bidragydere; `podcast-catalog` stoppet → katalog og login virker; build + test grønne (59).
 
-2d. **Udskil `music-catalog-service`** *(overordnet)*
-   Ny host med de 8 MusicCatalog-controllers. `SharedKernel`-interfaces flyttes ind i modulet (som i 2c). OutboxWorker skal afkobles fra `Gateway.csproj`: `Gateway.Contracts.MusicQC`-DTO'er flyttes (fx ind i OutboxWorker), og referencen til `MusicCatalogContext.csproj` genovervejes.
+2d + 2e. **Udskil `music-catalog-service` og nedlæg `Gateway`** *(detaljeret — én PR, branch `feature/music-catalog-service`, stacked på #8)*
+   Gatewayen fjernes i samme omgang, som den sidste logik flyttes ud — så der ikke står en tom service tilbage.
+   1. **Flyt modulet** `gateway_service/src/Modules/MusicCatalog` → `music_catalog_service/src/MusicCatalog` (projektnavnet `MusicCatalogContext.csproj` bevares). De 4 `SharedKernel`-interfaces, music bruger (inkl. `IUnitOfWork`), flyttes ind i `MusicCatalog/Shared/Interfaces`.
+   2. **Ny host `music_catalog_service/src/MusicCatalogService`:** de 8 controllers og `Contracts/Music/*` flyttes fra `Gateway`. Tværgående kode kopieres. DI flyttes fra Gateway (DbContext, 10 repositories, unit of work, MediatR). Tests (Domain, MusicCatalog, `PostgresRoleServiceTests`) flyttes til nyt `MusicCatalogService.Tests`.
+   3. **Afkobl OutboxWorker:** `Gateway.Contracts.MusicQC`-DTO'erne flyttes ind i OutboxWorker; referencen til `Gateway.csproj` fjernes; referencen til modulet peger på ny placering. Workaround for `appsettings`-kollision i workerens Dockerfile fjernes.
+   4. **Routing (eksplicit, frontendens stier bevares):** 8 controllers × (eksakt + `{everything}`) → `music-catalog:8084`. Catch-all `/api/{everything}` fjernes, så ukendte stier giver 404 i gatewayen. Frontend røres ikke.
+   5. **Compose:** `music-catalog` (intern port 8084) med `MusicCatalogDb` (`app_gateway`) og `Jwt__Key`; `gateway`-servicen fjernes.
+   6. **Nedlæg `Gateway`:** `gateway_service/` slettes (inkl. `SharedKernel`, døde `QcReleaseController` og reference til `MusicQualityControl`). `ENDPOINTS.md` flyttes til `docs/` (opdateres i trin 3).
+   - **Verifikation:** musikkatalog i browser (releases, tracks, opslag), OutboxWorker leverer til QC, alle services svarer, ukendt sti → 404; build + test grønne (59).
 
-2e. **Nedlæg `Gateway`-projektet** *(overordnet)*
-   Fjern catch-all-routen, `gateway_service/` (inkl. `SharedKernel`), compose-servicen og `.slnx`-indgangene. Rester fra QC-udskillelsen (`QcReleaseController`, reference til `MusicQualityControl`) forsvinder med projektet. Gateway.Tests fordeles til de nye services.
+2f. **Rent upstream-API (facade)** *(overordnet — egen PR efter 2d+2e)*
+   Gatewayen skal give frontend et konsistent API, selvom servicenes egne stier er uensartede. Ocelot omskriver stier, så controllerne ikke ændres. Fx `/api/music/releases/…` → `music-catalog /api/release/…`. Kræver API-designbeslutninger (prefikser, flertal, `role` vs. `roles`, versionering) og ændring af frontendens kald.
 
 3. **Dokumentation:** opdatér README/ENDPOINTS med ny arkitektur og begrundelse til synopsen (Strangler Fig, gateway som eneste entrypoint, auth begge steder, kopiering frem for delt bibliotek).
+   - `docs/ENDPOINTS.md` (flyttet fra Gateway i 2d+2e) beskriver stadig den gamle struktur.
+   - `Database/Postgres/README.md` henviser til `apps/gateway_service/src/Gateway` (user-secrets) og `ToDo.md` til `SharedKernel`.
+   - Kommentaren i `Database/Postgres/baseline/00_Roles.sql` nævner også Gateway, men **baseline-filer ændres ikke** — det kan give checksum-fejl, når Flyway (PR #3) tages i brug.
 
 Uden for scope: RabbitMQ, QoS/circuit breaker, rate limiting, aggregation, Kubernetes, egne DB-roller pr. service.
 
 ## Åbne punkter
-- **CQRS (databasefaget) — SKAL tages stilling til, afklares før 2d.** Kommando/query-adskillelse findes allerede via MediatR; spørgsmålet er en separat read-side. Alle kandidater handler om musikkataloget, så read-modellen bygges i `music-catalog-service` efter udskillelsen (DB-synopsen afleveres efter SI-synopsen, så rækkefølgen passer). Kandidater fra DB-synopsen:
+- **CQRS (databasefaget) — SKAL tages stilling til; afklares efter 2d+2e, før DB-synopsen (drøftes 2026-12-09).** Blokerer ikke udskillelsen: A og C bygges inde i den færdige service, og B påvirker outboxen, som alligevel skal skiftes ud senere.
+  - **Midlertidig løsning (indtil beslutning):** read-siden bruger write-modellen via `IReleaseRepository` m.fl. Ingen ekstra kode — udskiftningspunktet findes allerede: query-handlerne (`GetAllReleasesHandler`, `GetReleaseByIdHandler`, tilsvarende for tracks) er separate MediatR-handlers, så kun de skal pege på en ny read-kilde. Command-siden røres ikke.
+  - **Hvor hver kandidat sættes ind:** A → nyt read-repository mod view/denormaliseret tabel, brugt af query-handlerne. B → read-repository mod MongoDB, opdateret af en event-consumer. C → cache-decorator omkring det eksisterende repository (handlerne uændrede).
+  - Kommando/query-adskillelse findes allerede via MediatR; spørgsmålet er en separat read-side. Alle kandidater handler om musikkataloget, så read-modellen bygges i `music-catalog-service` efter udskillelsen (DB-synopsen afleveres efter SI-synopsen, så rækkefølgen passer). Kandidater fra DB-synopsen:
   - **A. Read-model i SQL** (denormaliseret tabel/view, triggers/stored procedures vs. applikation) — mest kontrollerede undersøgelse, ingen ny infrastruktur.
   - **B. Read-model i MongoDB** (release som ét dokument, opdateret fra events) — passer bedst med SI, men kræver at "RabbitMQ uden for scope" revurderes.
   - **C. Redis cache-aside** — lettest, men tyndest som CQRS.
 - **CORS:** hverken `Gateway` eller QualityService har CORS, og frontendens nginx proxyer ikke API-kald. WASM på `:8000` → API på `:8080` er cross-origin. **Baseline 2026-12-08 bekræfter det:** login, katalog og QC-kø svarer 200 via curl, men ingen svar har `Access-Control-Allow-Origin`, og preflight (`OPTIONS`) giver 405 på både `:8080` og `:8081`. Frontenden i compose kan altså ikke kalde API'et fra browseren i dag — det er en eksisterende fejl, ikke en regression fra 2a. Løses af 2a.4 (CORS i api-gateway). Bemærk: Ocelot skal håndtere preflight, før auth-middleware afviser `OPTIONS` uden token.
 - **Eksisterende fejl fundet under 2c (2026-12-08) — løses som separat opgave, ikke som del af udskillelsen.** Begge er verificeret til at findes i `Gateway` *før* 2c, så de er ikke regressioner.
   - **`ExceptionHandlingMiddleware` returnerer 200 ved fejl (alle services).** Den sætter ikke `StatusCode`, så validering, not found og crashes svarer `200 {"Message":"An unexpected error occurred."}`. Findes i Gateway, quality, user-management og podcast-catalog (kopieret). Maskerer fejl for frontend.
+  - **Sikkerhed: `PostgresRoleService` validerer ikke `X-Worker-Key` (fundet under 2d, findes i alle kopier).** Den tjekker kun, om headeren *findes* og er ikke-tom — værdien sammenlignes ikke med `WorkerAuth:Key` (kommentaren i koden stoler på, at controlleren har valideret; det gør kun quality's worker-endpoints). Ocelot videresender headers, så en bruger med gyldig JWT kan sende `X-Worker-Key: x` gennem api-gatewayen og få DB-rollen `app_background_worker` i stedet for sin egen. Rollen er snæver (SELECT/UPDATE på `OutboxMessage`, SELECT/INSERT/DELETE på `ReleaseQcQueueItem`), men giver andre rettigheder end brugerens — fx DELETE i QC-køen. Mulige løsninger: valider nøglen i `PostgresRoleService`, og/eller fjern headeren for indgående requests i api-gatewayen.
+  - **Løses efter 2d+2e**, når `Gateway` er væk (så kun quality, user-management, podcast-catalog og music-catalog skal rettes).
   - **Afsnit kan ikke oprettes (PodcastCatalog):** `CreateEpisode` sender ikke `Contributions` med i kommandoen, og det giver `ArgumentNullException` i handleren.
   - Ingen tests fanger nogen af dem.
 - **`MusicQcOutboxProcessor`** er ikke registreret i DI og kalder `api/catalog/releases/...`-endpoints, der ikke findes. Død kode i dag — påvirker ikke 2a, men skal afklares i 2d.
