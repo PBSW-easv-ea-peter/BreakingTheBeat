@@ -85,11 +85,10 @@ Uden for scope: RabbitMQ, QoS/circuit breaker, rate limiting, aggregation, Kuber
   - **B. Read-model i MongoDB** (release som ét dokument, opdateret fra events) — passer bedst med SI, men kræver at "RabbitMQ uden for scope" revurderes.
   - **C. Redis cache-aside** — lettest, men tyndest som CQRS.
 - **CORS:** hverken `Gateway` eller QualityService har CORS, og frontendens nginx proxyer ikke API-kald. WASM på `:8000` → API på `:8080` er cross-origin. **Baseline 2026-12-08 bekræfter det:** login, katalog og QC-kø svarer 200 via curl, men ingen svar har `Access-Control-Allow-Origin`, og preflight (`OPTIONS`) giver 405 på både `:8080` og `:8081`. Frontenden i compose kan altså ikke kalde API'et fra browseren i dag — det er en eksisterende fejl, ikke en regression fra 2a. Løses af 2a.4 (CORS i api-gateway). Bemærk: Ocelot skal håndtere preflight, før auth-middleware afviser `OPTIONS` uden token.
-- **Eksisterende fejl i PodcastCatalog (fundet under 2c, 2026-12-08).** Verificeret identisk adfærd i `Gateway` *før* udskillelsen — ikke regressioner:
-  - `PUT /api/podcasts/podcast/{id}` svarer 200, men titlen ændres ikke i databasen.
-  - `POST /api/podcasts/podcast/seasons/{id}/episodes` svarer 200, men intet afsnit oprettes.
-  - `GET` på en slettet podcast svarer **200** med `{"Message":"An unexpected error occurred."}` — exception-middleware bør returnere 404/500, ikke 200.
-  - Ingen podcast-tests fanger det. Kandidat til egen opgave (tests + fix) efter 2e.
+- **Eksisterende fejl fundet under 2c (2026-12-08) — løses som separat opgave, ikke som del af udskillelsen.** Begge er verificeret til at findes i `Gateway` *før* 2c, så de er ikke regressioner.
+  - **`ExceptionHandlingMiddleware` returnerer 200 ved fejl (alle services).** Den sætter ikke `StatusCode`, så validering, not found og crashes svarer `200 {"Message":"An unexpected error occurred."}`. Findes i Gateway, quality, user-management og podcast-catalog (kopieret). Maskerer fejl for frontend.
+  - **Afsnit kan ikke oprettes (PodcastCatalog):** `CreateEpisode` sender ikke `Contributions` med i kommandoen, og det giver `ArgumentNullException` i handleren.
+  - Ingen tests fanger nogen af dem.
 - **`MusicQcOutboxProcessor`** er ikke registreret i DI og kalder `api/catalog/releases/...`-endpoints, der ikke findes. Død kode i dag — påvirker ikke 2a, men skal afklares i 2d.
 
 ## Verifikation (2a)
