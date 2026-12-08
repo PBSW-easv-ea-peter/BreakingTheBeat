@@ -25,6 +25,7 @@ services:
       - gateway
       - quality
       - user-management
+      - podcast-catalog
     networks:
       - breakingthebeat
 
@@ -37,7 +38,6 @@ services:
       ASPNETCORE_URLS: http://+:8080
       # Secrets, DB_HOST and DB_PORT come from apps/.env. Defaults: "postgres" (the database service on the shared network) and 5432.
       ConnectionStrings__MusicCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicCatalog;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
-      ConnectionStrings__PodcastCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=PodcastCatalog;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
     extra_hosts:
@@ -75,6 +75,23 @@ services:
       # Secrets, DB_HOST and DB_PORT come from apps/.env. Defaults: "postgres" (the database service on the shared network) and 5432.
       # Uses app_gateway until a dedicated role exists (se docs/ApiGateway_plan.md).
       ConnectionStrings__UserManagementDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=UserManagement;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
+      Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
+    extra_hosts:
+      # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).
+      - "host.docker.internal:host-gateway"
+    networks:
+      - breakingthebeat
+
+  podcast-catalog:
+    build:
+      context: .
+      dockerfile: podcast_catalog_service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8083
+      # Secrets, DB_HOST and DB_PORT come from apps/.env. Defaults: "postgres" (the database service on the shared network) and 5432.
+      # Uses app_gateway until a dedicated role exists (se docs/ApiGateway_plan.md).
+      ConnectionStrings__PodcastCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=PodcastCatalog;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
     extra_hosts:
       # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).

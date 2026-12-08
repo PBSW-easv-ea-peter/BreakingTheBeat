@@ -41,6 +41,14 @@
       "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
     },
     {
+      "UpstreamPathTemplate": "/api/podcasts/{everything}",
+      "DownstreamPathTemplate": "/api/podcasts/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "podcast-catalog", "Port": 8083 } ],
+      "Priority": 1,
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
       "UpstreamPathTemplate": "/api/qc/{everything}",
       "DownstreamPathTemplate": "/api/qc/{everything}",
       "DownstreamScheme": "http",
