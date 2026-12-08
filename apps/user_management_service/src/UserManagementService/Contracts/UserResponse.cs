@@ -1,4 +1,4 @@
-﻿namespace Gateway.Contracts.UserManagement
+﻿namespace UserManagementService.Contracts
 {
     public class UserResponse
     {

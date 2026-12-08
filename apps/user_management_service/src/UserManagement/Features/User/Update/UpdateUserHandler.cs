@@ -1,5 +1,4 @@
-﻿using Gateway.Controllers.UserManagement;
-using MediatR;
+﻿using MediatR;
 using Microsoft.AspNetCore.Identity;
 using UserManagement.Domain.Entities;
 

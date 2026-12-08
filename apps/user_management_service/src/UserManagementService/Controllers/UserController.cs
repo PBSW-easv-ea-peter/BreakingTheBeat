@@ -1,4 +1,4 @@
-﻿using Gateway.Contracts.UserManagement;
+﻿using UserManagementService.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity.Data;
@@ -6,8 +6,9 @@ using Microsoft.AspNetCore.Mvc;
 using UserManagement.Features.User.Delete;
 using UserManagement.Features.User.GetAll;
 using UserManagement.Features.User.ResetPassword;
+using UserManagement.Features.User.Update;
 
-namespace Gateway.Controllers.UserManagement
+namespace UserManagementService.Controllers
 {
     [Route("api/users")]
     [ApiController]
@@ -41,7 +42,7 @@ namespace Gateway.Controllers.UserManagement
         }
 
         [HttpPost("{id:guid}/reset-password")]
-        public async Task<IActionResult> ResetPassword(Guid id, [FromBody] Contracts.UserManagement.ResetPasswordRequest request, CancellationToken cancellationToken)
+        public async Task<IActionResult> ResetPassword(Guid id, [FromBody] Contracts.ResetPasswordRequest request, CancellationToken cancellationToken)
         {
             await _mediator.Send(new ResetUserPasswordCommand(id, request.NewPassword), cancellationToken);
 

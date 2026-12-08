@@ -5,7 +5,6 @@ using Gateway.Infrastructure.Auth;
 using Gateway.Logging.Behaviors;
 using Gateway.Logging.Middleware;
 using MediatR;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MusicCatalog.Features.Label.Create;
@@ -43,11 +42,6 @@ using Serilog.Enrichers.Span;
 using SharedKernel;
 using SharedKernel.Interfaces;
 using SharedKernel.Interfaces.Base;
-using UserManagement.Domain.Entities;
-using UserManagement.Features.User.GetAll;
-using UserManagement.Features.User.Register;
-using UserManagement.Infrastructure.Auth;
-using UserManagement.Infrastructure.Persistence;
 
 namespace Gateway
 {
@@ -83,7 +77,6 @@ namespace Gateway
 
             var musicCatalogConnectionString = builder.Configuration.GetConnectionString("MusicCatalogDb");
             var podcastCatalogConnectionString = builder.Configuration.GetConnectionString("PodcastCatalogDb");
-            var userManagementConnectionString = builder.Configuration.GetConnectionString("UserManagementDb");
             var musicQualityControlConnectionString = builder.Configuration.GetConnectionString("MusicQualityControlDb");
 
             builder.Services.AddScoped<PostgresRoleService>();
@@ -116,19 +109,6 @@ namespace Gateway
                 options.AddInterceptors(interceptor);
             });
 
-            builder.Services.AddDbContext<UserManagementDbContext>((sp, options) =>
-            {
-                var interceptor = sp.GetRequiredService<PostgresRoleInterceptor>();
-
-                var connectionString =
-                    builder.Configuration.GetConnectionString("UserManagementDb")
-                    ?? throw new InvalidOperationException(
-                        "Connection string 'UserManagementDb' not found.");
-
-                options.UseNpgsql(connectionString);
-                options.AddInterceptors(interceptor);
-            });
-
             builder.Services.AddSingleton(Log.Logger);
             // builder.Services.AddDbContext<MusicQualityControlDbContext>((sp, options) =>
             // {
@@ -143,14 +123,7 @@ namespace Gateway
             //     options.AddInterceptors(interceptor);
             // });
 
-            // 3. Identity
-            builder.Services
-                .AddIdentity<ApplicationUser, IdentityRole<Guid>>()
-                .AddEntityFrameworkStores<UserManagementDbContext>()
-                .AddDefaultTokenProviders();
-
-            builder.Services.AddScoped<JwtService>();
-
+            // 3. Authentication: validerer JWT udstedt af user-management-service
             builder.Services.AddAuthentication("Bearer")
                 .AddJwtBearer("Bearer", options =>
                 {
@@ -221,10 +194,6 @@ namespace Gateway
                 cfg.RegisterServicesFromAssembly(typeof(UpdatePodcastHandler).Assembly);
                 cfg.RegisterServicesFromAssembly(typeof(GetPodcastHandler).Assembly);
                 cfg.RegisterServicesFromAssembly(typeof(GetAllPodcastsHandler).Assembly);
-
-                // UserManagement
-                cfg.RegisterServicesFromAssembly(typeof(RegisterUserCommand).Assembly);
-                cfg.RegisterServicesFromAssembly(typeof(GetUsersQuery).Assembly);
 
                 // Music QC
                 // cfg.RegisterServicesFromAssembly(typeof(SubmitReleaseToQcCommand).Assembly);
@@ -305,17 +274,6 @@ namespace Gateway
                 Log.Information(
                     "PodcastCatalog connection loaded: {ConnectionString}",
                     SanitizeConnectionString(podcastCatalogConnectionString));
-            }
-
-            if (userManagementConnectionString is null)
-            {
-                Log.Warning("UserManagement connection string not loaded");
-            }
-            else
-            {
-                Log.Information(
-                    "UserManagement connection loaded: {ConnectionString}",
-                    SanitizeConnectionString(userManagementConnectionString));
             }
 
 

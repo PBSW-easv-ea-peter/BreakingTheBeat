@@ -6,7 +6,7 @@ using UserManagement.Domain.Entities;
 using UserManagement.Features.User.Register;
 using UserManagement.Infrastructure.Persistence;
 
-namespace Gateway.Tests.UserManagement;
+namespace UserManagementService.Tests.UserManagement;
 
 public class RegisterUserHandlerTests
 {

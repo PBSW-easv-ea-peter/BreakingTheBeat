@@ -1,11 +1,11 @@
-﻿using Gateway.Contracts.UserManagement;
+﻿using UserManagementService.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UserManagement.Features.User.Login;
 using UserManagement.Features.User.Register;
 
-namespace Gateway.Controllers.UserManagement;
+namespace UserManagementService.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]

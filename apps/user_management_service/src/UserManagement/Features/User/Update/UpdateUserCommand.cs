@@ -1,6 +1,6 @@
 ﻿using MediatR;
 
-namespace Gateway.Controllers.UserManagement
+namespace UserManagement.Features.User.Update
 {
     public record UpdateUserCommand(Guid Id, string Email, string UserName, string Role) : IRequest;
 }

@@ -1,11 +1,11 @@
-using Gateway.Contracts.UserManagement;
-using Gateway.Controllers.UserManagement;
+using UserManagementService.Contracts;
+using UserManagementService.Controllers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using UserManagement.Features.User.Login;
 
-namespace Gateway.Tests.Gateway;
+namespace UserManagementService.Tests.Controllers;
 
 public class AuthControllerTests
 {

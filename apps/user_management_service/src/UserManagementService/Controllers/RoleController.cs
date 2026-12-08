@@ -1,10 +1,10 @@
-﻿using Gateway.Contracts.UserManagement;
+﻿using UserManagementService.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UserManagement.Features.Roles.GetAll;
 
-namespace Gateway.Controllers.UserManagement;
+namespace UserManagementService.Controllers;
 
 [Route("api/[controller]")]
 [Authorize(AuthenticationSchemes = "Bearer")]

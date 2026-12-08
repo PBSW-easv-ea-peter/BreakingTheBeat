@@ -7,7 +7,7 @@ using UserManagement.Domain.Entities;
 using UserManagement.Features.User.Login;
 using UserManagement.Infrastructure.Auth;
 
-namespace Gateway.Tests.UserManagement;
+namespace UserManagementService.Tests.UserManagement;
 
 public class LoginUserHandlerTests
 {

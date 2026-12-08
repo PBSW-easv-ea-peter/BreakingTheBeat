@@ -19,7 +19,6 @@
   <Folder Name="/gateway_service/src/Modules/">
     <Project Path="gateway_service/src/Modules/MusicCatalog/MusicCatalogContext.csproj" />
     <Project Path="gateway_service/src/Modules/PodcastCatalog/PodcastCatalog.csproj" />
-    <Project Path="gateway_service/src/Modules/UserManagement/UserManagement.csproj" />
   </Folder>
   <Folder Name="/gateway_service/tests/">
     <Project Path="gateway_service/tests/Gateway.Tests/Gateway.Tests.csproj" />
@@ -35,4 +34,12 @@
     <Project Path="quality_service/src/QualityService/QualityService.csproj" />
   </Folder>
   <Folder Name="/quality_service/tests/" />
+  <Folder Name="/user_management_service/" />
+  <Folder Name="/user_management_service/src/">
+    <Project Path="user_management_service/src/UserManagement/UserManagement.csproj" />
+    <Project Path="user_management_service/src/UserManagementService/UserManagementService.csproj" />
+  </Folder>
+  <Folder Name="/user_management_service/tests/">
+    <Project Path="user_management_service/tests/UserManagementService.Tests/UserManagementService.Tests.csproj" />
+  </Folder>
 </Solution>
