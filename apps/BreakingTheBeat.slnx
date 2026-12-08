@@ -11,16 +11,13 @@
     <Project Path="frontend_service/src/Frontend.Wasm/Frontend.Wasm.csproj" />
   </Folder>
   <Folder Name="/frontend_service/tests/" />
-  <Folder Name="/gateway_service/" />
-  <Folder Name="/gateway_service/src/">
-    <Project Path="gateway_service/src/Gateway/Gateway.csproj" />
-    <Project Path="gateway_service/src/SharedKernel/SharedKernel.csproj" />
+  <Folder Name="/music_catalog_service/" />
+  <Folder Name="/music_catalog_service/src/">
+    <Project Path="music_catalog_service/src/MusicCatalog/MusicCatalogContext.csproj" />
+    <Project Path="music_catalog_service/src/MusicCatalogService/MusicCatalogService.csproj" />
   </Folder>
-  <Folder Name="/gateway_service/src/Modules/">
-    <Project Path="gateway_service/src/Modules/MusicCatalog/MusicCatalogContext.csproj" />
-  </Folder>
-  <Folder Name="/gateway_service/tests/">
-    <Project Path="gateway_service/tests/Gateway.Tests/Gateway.Tests.csproj" />
+  <Folder Name="/music_catalog_service/tests/">
+    <Project Path="music_catalog_service/tests/MusicCatalogService.Tests/MusicCatalogService.Tests.csproj" />
   </Folder>
   <Folder Name="/outbox_worker_service/" />
   <Folder Name="/outbox_worker_service/src/">

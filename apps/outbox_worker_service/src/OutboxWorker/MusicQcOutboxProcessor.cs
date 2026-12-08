@@ -1,6 +1,6 @@
 ﻿using System.Net.Http.Json;
 using System.Text.Json;
-using Gateway.Contracts.MusicQC;
+using OutboxWorker.Contracts;
 using Microsoft.EntityFrameworkCore;
 using MusicCatalogContext.Infrastructure;
 
