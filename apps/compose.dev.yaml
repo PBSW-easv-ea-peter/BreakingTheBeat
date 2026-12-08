@@ -24,6 +24,7 @@ services:
     depends_on:
       - gateway
       - quality
+      - user-management
     networks:
       - breakingthebeat
 
@@ -37,7 +38,6 @@ services:
       # Secrets, DB_HOST and DB_PORT come from apps/.env. Defaults: "postgres" (the database service on the shared network) and 5432.
       ConnectionStrings__MusicCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicCatalog;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       ConnectionStrings__PodcastCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=PodcastCatalog;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
-      ConnectionStrings__UserManagementDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=UserManagement;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
     extra_hosts:
@@ -58,6 +58,24 @@ services:
       ConnectionStrings__MusicQualityControlDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicQualityControl;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
+    extra_hosts:
+      # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).
+      - "host.docker.internal:host-gateway"
+    networks:
+      - breakingthebeat
+
+  # Ejer brugerne og udsteder JWT. Øvrige services validerer med samme Jwt__Key.
+  user-management:
+    build:
+      context: .
+      dockerfile: user_management_service/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8082
+      # Secrets, DB_HOST and DB_PORT come from apps/.env. Defaults: "postgres" (the database service on the shared network) and 5432.
+      # Uses app_gateway until a dedicated role exists (se docs/ApiGateway_plan.md).
+      ConnectionStrings__UserManagementDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=UserManagement;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
+      Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
     extra_hosts:
       # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).
       - "host.docker.internal:host-gateway"

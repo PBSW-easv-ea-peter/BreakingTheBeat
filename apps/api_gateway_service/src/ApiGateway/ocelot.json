@@ -5,8 +5,40 @@
       "UpstreamHttpMethod": [ "Post" ],
       "DownstreamPathTemplate": "/api/auth/login",
       "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "gateway", "Port": 8080 } ],
+      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
       "Priority": 2
+    },
+    {
+      "UpstreamPathTemplate": "/api/auth/{everything}",
+      "DownstreamPathTemplate": "/api/auth/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
+      "Priority": 1,
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "UpstreamPathTemplate": "/api/role",
+      "DownstreamPathTemplate": "/api/role",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
+      "Priority": 1,
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "UpstreamPathTemplate": "/api/users",
+      "DownstreamPathTemplate": "/api/users",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
+      "Priority": 1,
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
+    },
+    {
+      "UpstreamPathTemplate": "/api/users/{everything}",
+      "DownstreamPathTemplate": "/api/users/{everything}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
+      "Priority": 1,
+      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
     },
     {
       "UpstreamPathTemplate": "/api/qc/{everything}",
