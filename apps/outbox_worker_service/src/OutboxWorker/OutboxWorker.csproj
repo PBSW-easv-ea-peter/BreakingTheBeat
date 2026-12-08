@@ -13,4 +13,8 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\gateway_service\src\Gateway\Gateway.csproj" />
+    <ProjectReference Include="..\..\..\gateway_service\src\Modules\MusicCatalog\MusicCatalogContext.csproj" />
+  </ItemGroup>
 </Project>
