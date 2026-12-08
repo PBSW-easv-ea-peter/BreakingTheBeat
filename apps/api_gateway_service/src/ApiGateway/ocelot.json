@@ -1,69 +1,28 @@
 {
   "Routes": [
-    {
-      "UpstreamPathTemplate": "/api/auth/login",
-      "UpstreamHttpMethod": [ "Post" ],
-      "DownstreamPathTemplate": "/api/auth/login",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
-      "Priority": 2
-    },
-    {
-      "UpstreamPathTemplate": "/api/auth/{everything}",
-      "DownstreamPathTemplate": "/api/auth/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
-      "Priority": 1,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    },
-    {
-      "UpstreamPathTemplate": "/api/role",
-      "DownstreamPathTemplate": "/api/role",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
-      "Priority": 1,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    },
-    {
-      "UpstreamPathTemplate": "/api/users",
-      "DownstreamPathTemplate": "/api/users",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
-      "Priority": 1,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    },
-    {
-      "UpstreamPathTemplate": "/api/users/{everything}",
-      "DownstreamPathTemplate": "/api/users/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ],
-      "Priority": 1,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    },
-    {
-      "UpstreamPathTemplate": "/api/podcasts/{everything}",
-      "DownstreamPathTemplate": "/api/podcasts/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "podcast-catalog", "Port": 8083 } ],
-      "Priority": 1,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    },
-    {
-      "UpstreamPathTemplate": "/api/qc/{everything}",
-      "DownstreamPathTemplate": "/api/qc/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "quality", "Port": 8081 } ],
-      "Priority": 1,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    },
-    {
-      "UpstreamPathTemplate": "/api/{everything}",
-      "DownstreamPathTemplate": "/api/{everything}",
-      "DownstreamScheme": "http",
-      "DownstreamHostAndPorts": [ { "Host": "gateway", "Port": 8080 } ],
-      "Priority": 0,
-      "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] }
-    }
+    { "UpstreamPathTemplate": "/api/auth/login", "UpstreamHttpMethod": [ "Post" ], "DownstreamPathTemplate": "/api/auth/login", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ], "Priority": 2 },
+    { "UpstreamPathTemplate": "/api/auth/{everything}", "DownstreamPathTemplate": "/api/auth/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/role", "DownstreamPathTemplate": "/api/role", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/users", "DownstreamPathTemplate": "/api/users", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/users/{everything}", "DownstreamPathTemplate": "/api/users/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "user-management", "Port": 8082 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/podcasts/{everything}", "DownstreamPathTemplate": "/api/podcasts/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "podcast-catalog", "Port": 8083 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/qc/{everything}", "DownstreamPathTemplate": "/api/qc/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "quality", "Port": 8081 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/release", "DownstreamPathTemplate": "/api/release", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/release/{everything}", "DownstreamPathTemplate": "/api/release/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/track", "DownstreamPathTemplate": "/api/track", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/track/{everything}", "DownstreamPathTemplate": "/api/track/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/genre", "DownstreamPathTemplate": "/api/genre", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/genre/{everything}", "DownstreamPathTemplate": "/api/genre/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/label", "DownstreamPathTemplate": "/api/label", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/label/{everything}", "DownstreamPathTemplate": "/api/label/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/country", "DownstreamPathTemplate": "/api/country", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/country/{everything}", "DownstreamPathTemplate": "/api/country/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/language", "DownstreamPathTemplate": "/api/language", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/language/{everything}", "DownstreamPathTemplate": "/api/language/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/contributor", "DownstreamPathTemplate": "/api/contributor", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/contributor/{everything}", "DownstreamPathTemplate": "/api/contributor/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/contributorrole", "DownstreamPathTemplate": "/api/contributorrole", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } },
+    { "UpstreamPathTemplate": "/api/contributorrole/{everything}", "DownstreamPathTemplate": "/api/contributorrole/{everything}", "DownstreamScheme": "http", "DownstreamHostAndPorts": [ { "Host": "music-catalog", "Port": 8084 } ], "Priority": 1, "AuthenticationOptions": { "AuthenticationProviderKeys": [ "Bearer" ] } }
   ],
   "GlobalConfiguration": {
     "RequestIdKey": "X-Correlation-Id"
