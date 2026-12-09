@@ -41,7 +41,6 @@ services:
       # Uses app_gateway until the app_quality_service role exists (QualityService_plan.md step 6).
       ConnectionStrings__MusicQualityControlDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicQualityControl;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
-      WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
       ConnectionStrings__RabbitMq: "amqp://${RABBITMQ_USER:-btb}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in apps/.env}@rabbitmq:5672/"
     networks:
       - breakingthebeat
