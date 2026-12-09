@@ -1,0 +1,10 @@
+﻿@Gateway_HostAddress = http://localhost:8080
+
+PUT {{Gateway_HostAddress}}/api/podcasts/podcast/{id:guid}
+Content-Type: application/json
+
+{
+  //PodcastUpdateRequest
+}
+
+###

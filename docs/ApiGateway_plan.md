@@ -1,0 +1,80 @@
+# Plan: Udskil API-gateway og nedlæg `Gateway`-projektet
+
+## Context
+Det nuværende `Gateway`-projekt er ikke en gateway, men monolittens API-lag: 17 controllers fordelt på MusicCatalog, PodcastCatalog og UserManagement, MediatR, EF/DbContexts, Identity/JWT-udstedelse, rollebaseret adgang, Postgres-rollemapping (`PostgresRoleService`/`PostgresRoleInterceptor`) og Serilog-logging. QualityService er allerede udskilt (PR #4, `feature/Create_QualityService`), og frontend kalder den direkte på `http://localhost:8081`.
+
+Mål (SI-faget): en reel, "dum" API-gateway som eneste entrypoint, og hver service serverer selv sine egne endpoints. **`Gateway`-projektet nedlægges** — vi ender ikke med to gateways. Rammes ind som Strangler Fig: gatewayen sættes foran først, derefter skæres én service ud ad gangen ved at ændre routing.
+
+**Succeskriterium:** frontend kender kun gatewayens adresse, og der findes intet `Gateway`-projekt.
+
+### Slutarkitektur
+```
+frontend ──► api-gateway (Ocelot, :8080) ──► user-management-service   (Auth, Role, User — udsteder JWT)
+                                         ├─► podcast-catalog-service   (Category, Contributor, ContributorRole, Language, Podcast)
+                                         ├─► music-catalog-service     (Contributor, ContributorRole, Country, Genre, Label, Language, Release, Track)
+                                         └─► quality-service           (findes)
+OutboxWorker ──► services direkte (service-til-service går ikke gennem gatewayen)
+```
+Controllerne er allerede rent opdelt pr. modul (ingen controller importerer fra mere end ét modul), så udskillelserne kan ske uafhængigt.
+
+## Beslutninger
+- **Base:** `feature/Create_QualityService` (PR #4). Api-gateway-PR'en åbnes som *stacked PR* med base `feature/Create_QualityService`; GitHub skifter base til `master`, når PR #4 er merget. Pusher Sander mere til PR #4: `git rebase origin/feature/Create_QualityService`.
+- **Rækkefølge:** gateway først. Derefter er hver udskillelse kun en ny route i `ocelot.json` — frontend røres ikke igen.
+- **Teknologi:** Ocelot (se trin 1).
+- **Auth begge steder:** gatewayen validerer JWT; services beholder rolle-tjek og Postgres-rollemapping. `Authorization`-headeren videresendes uændret.
+- **Tværgående kode** (`PostgresRoleService`/`Interceptor`, logging behaviors, exception middleware) **kopieres** ind i hver service, som QualityService gjorde. Begrundelse: service-autonomi frem for delt bibliotek-kobling.
+- **DB-rolle:** `app_gateway` beholdes for nu i alle services. *Kendt gæld:* hver service bør have sin egen rolle.
+- **Navngivning:** compose-service/container i kebab-case (`api-gateway`), mappe `apps/<navn>_service`, C#-projekt/namespace PascalCase (`ApiGateway`).
+- **Udgået:** omdøbning `Gateway` → `MonolithApi` (projektet nedlægges i stedet).
+- Hver udskillelse (2a–2e) er sin egen PR.
+
+## Trin
+0. **Forudsætning — udført 2026-12-08.** PR #4 fejlede build pga. manglende `ProjectReference`s i `OutboxWorker.csproj`. `feature/api-gateway` er oprettet fra `feature/Create_QualityService` med quick-fixet som første commit (`96fc994`); samme fix er foreslået i PR #4, så det merger uden konflikt, når blokken indsættes uændret.
+
+1. **Spike — udført 2026-12-08, valg: Ocelot.** Ocelot 25.0.3 har native `net10.0`-target. Verificeret i engangsprojekt: route-prioritet (`/api/qc/*` før catch-all), JWT pr. route (401 uden/ugyldig token, 200 med gyldig), public `POST /api/auth/login` uden auth, `Authorization` videresendes uændret, `X-Correlation-Id` videresendes via `RequestIdKey` (genereres hvis den mangler), nede downstream → 502. Bemærk: nyere Ocelot bruger `AuthenticationProviderKeys` (array) — ældre tutorials bruger `AuthenticationProviderKey`.
+
+2a. **API-gateway foran nuværende `Gateway`** *(detaljeret — næste PR)*
+   1. **Nyt projekt `apps/api_gateway_service/src/ApiGateway`** — tyndt, ingen referencer til domænemoduler. Pakker: `Ocelot`, `Microsoft.AspNetCore.Authentication.JwtBearer`, Serilog.
+   2. **Routes (`ocelot.json`):**
+      - `POST /api/auth/login` → `gateway:8080`, ingen auth (eneste public endpoint; alle 17 controllers har `[Authorize]`, login er undtagelsen).
+      - `/api/qc/{everything}` → `quality:8081`, JWT påkrævet.
+      - `/api/{everything}` → `gateway:8080`, JWT påkrævet, laveste prioritet (catch-all). Erstattes gradvist af specifikke routes i 2b–2d.
+   3. **JWT-validering:** samme `Jwt:Key/Issuer/Audience` som `Gateway` (via `Jwt__Key` fra `apps/.env`).
+   4. **CORS** for frontend-origin `http://localhost:8000`. Browseren taler kun med gatewayen, så CORS hører hjemme her. (Der er i dag ingen CORS-konfiguration i `Gateway` eller QualityService — se Åbne punkter.)
+   5. **Logging:** Serilog request logging + `X-Correlation-Id` via Ocelots `RequestIdKey`.
+   6. **Dockerfile** efter samme mønster som `gateway_service/Dockerfile` (SDK-build → aspnet-runtime, `USER $APP_UID`). Tilføj projektet til `BreakingTheBeat.slnx`.
+   7. **Compose (`apps/compose.dev.yaml`):** ny `api-gateway` på host-port `8080`. `gateway` og `quality` mister `ports:` (kun interne på `breakingthebeat`-netværket). Frontendens `API_BASE_URL` er allerede `http://localhost:8080/` og ændres ikke.
+   8. **Frontend:** erstat hardcodede `http://localhost:8081/...` med relative stier via `Http.BaseAddress` (samme mønster som `LoginUser.razor`):
+      - `Components/Pages/MusicQualityControl/MusicQualityControl.razor:89`
+      - `Components/Pages/MusicQualityControl/ReleaseQcReview.razor:361` og `:370`
+   9. **OutboxWorker:** `QcApi:BaseUrl` peger i dag på `http://localhost:8080` (forkert). Sæt til `http://quality:8081` i compose/appsettings — direkte, ikke via gatewayen.
+
+2b. **Udskil `user-management-service`** *(overordnet — detaljeres når vi når hertil)*
+   Ny host med Auth/Role/User-controllers og JWT-udstedelse. Nøgler skal matche gatewayens validering. Ocelot: login + `/api/auth/*`, `/api/users/*`, roller → ny service.
+
+2c. **Udskil `podcast-catalog-service`** *(overordnet)*
+   Ny host med de 5 podcast-controllers. Ocelot: podcast-routes → ny service.
+
+2d. **Udskil `music-catalog-service`** *(overordnet)*
+   Ny host med de 8 MusicCatalog-controllers. OutboxWorker skal afkobles fra `Gateway.csproj`: `Gateway.Contracts.MusicQC`-DTO'er flyttes (fx ind i OutboxWorker), og referencen til `MusicCatalogContext.csproj` genovervejes.
+
+2e. **Nedlæg `Gateway`-projektet** *(overordnet)*
+   Fjern catch-all-routen, `gateway_service/`, compose-servicen og `.slnx`-indgangen. Rester fra QC-udskillelsen (`QcReleaseController`, reference til `MusicQualityControl`) forsvinder med projektet. Gateway.Tests fordeles til de nye services.
+
+3. **Dokumentation:** opdatér README/ENDPOINTS med ny arkitektur og begrundelse til synopsen (Strangler Fig, gateway som eneste entrypoint, auth begge steder, kopiering frem for delt bibliotek).
+
+Uden for scope: RabbitMQ, QoS/circuit breaker, rate limiting, aggregation, Kubernetes, egne DB-roller pr. service.
+
+## Åbne punkter
+- **CQRS (databasefaget) — SKAL tages stilling til, udskudt fra første omgang.** Afklar inden 2b–2d, da valget påvirker, hvordan hver service skæres (fx separate read-/write-modeller eller read-databaser pr. service, og om QC's `ReleaseQcQueueItem`-read-model er et eksisterende eksempel at bygge videre på).
+- **CORS:** hverken `Gateway` eller QualityService har CORS, og frontendens nginx proxyer ikke API-kald. WASM på `:8000` → API på `:8080` er cross-origin. **Baseline 2026-12-08 bekræfter det:** login, katalog og QC-kø svarer 200 via curl, men ingen svar har `Access-Control-Allow-Origin`, og preflight (`OPTIONS`) giver 405 på både `:8080` og `:8081`. Frontenden i compose kan altså ikke kalde API'et fra browseren i dag — det er en eksisterende fejl, ikke en regression fra 2a. Løses af 2a.4 (CORS i api-gateway). Bemærk: Ocelot skal håndtere preflight, før auth-middleware afviser `OPTIONS` uden token.
+- **`MusicQcOutboxProcessor`** er ikke registreret i DI og kalder `api/catalog/releases/...`-endpoints, der ikke findes. Død kode i dag — påvirker ikke 2a, men skal afklares i 2d.
+
+## Verifikation (2a)
+- `grep -rn "localhost:808" apps/frontend_service --include=*.razor --include=*.cs` → kun `API_BASE_URL`-fallbacks (8080).
+- `docker compose -f apps/compose.dev.yaml up` → login, katalog og QC-kø virker via frontend.
+- `curl localhost:8081` fejler (quality ikke eksponeret); direkte kald til `gateway` fra host fejler.
+- Kald uden/med ugyldig token → 401 fra gatewayen (ses i api-gateway-log, ikke i service-log).
+- `docker compose stop quality` → katalog virker stadig; `/api/qc/...` giver 502 fra gatewayen (input til synopsens testscenarie).
+- OutboxWorker leverer en release til QC-køen via `quality:8081`.
+- `dotnet build` + `dotnet test` på `apps/BreakingTheBeat.slnx` er grønne.

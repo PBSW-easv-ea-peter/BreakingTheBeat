@@ -1,6 +1,6 @@
 -- Baseline: roller (cluster-niveau, køres mod postgres-databasen)
 -- Udledt af koden, da de oprindelige rolle-skemaer ikke er fundet:
---   apps/Gateway/Infrastructure/Auth/PostgresRoleService.cs vælger rollen ud fra brugerens JWT-rolle,
+--   apps/gateway_service/src/Gateway/Infrastructure/Auth/PostgresRoleService.cs vælger rollen ud fra brugerens JWT-rolle,
 --   og PostgresRoleInterceptor kører SET ROLE på hver forbindelse.
 -- Rettighederne pr. database ligger i bunden af hver baseline-fil.
 

@@ -35,7 +35,7 @@ Appsene forbinder med login-roller, ikke som `postgres`. Sæt connection strings
 
 ```sh
 # Gateway: app_gateway (skifter rolle med SET ROLE pr. request)
-cd apps/Gateway
+cd apps/gateway_service/src/Gateway
 dotnet user-secrets set "ConnectionStrings:MusicCatalogDb"        "Host=localhost;Port=5432;Database=MusicCatalog;Username=app_gateway;Password=<APP_DB_PASSWORD>"
 dotnet user-secrets set "ConnectionStrings:PodcastCatalogDb"      "Host=localhost;Port=5432;Database=PodcastCatalog;Username=app_gateway;Password=<APP_DB_PASSWORD>"
 dotnet user-secrets set "ConnectionStrings:UserManagementDb"      "Host=localhost;Port=5432;Database=UserManagement;Username=app_gateway;Password=<APP_DB_PASSWORD>"
@@ -44,7 +44,7 @@ dotnet user-secrets set "Jwt:Key"        "<mindst 32 tilfældige tegn>"
 dotnet user-secrets set "WorkerAuth:Key" "<delt nøgle med OutboxWorker>"
 
 # OutboxWorker: app_outbox_worker
-cd ../OutboxWorker
+cd ../../../outbox_worker_service/src/OutboxWorker
 dotnet user-secrets set "ConnectionStrings:MusicCatalogDb" "Host=localhost;Port=5432;Database=MusicCatalog;Username=app_outbox_worker;Password=<APP_DB_PASSWORD>"
 dotnet user-secrets set "WorkerAuth:Key" "<samme nøgle som i Gateway>"
 ```

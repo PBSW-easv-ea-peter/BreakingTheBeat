@@ -1,0 +1,38 @@
+<Solution>
+  <Folder Name="/api_gateway_service/" />
+  <Folder Name="/api_gateway_service/src/">
+    <Project Path="api_gateway_service/src/ApiGateway/ApiGateway.csproj" />
+  </Folder>
+  <Folder Name="/api_gateway_service/tests/" />
+  <Folder Name="/frontend_service/" />
+  <Folder Name="/frontend_service/src/">
+    <Project Path="frontend_service/src/Frontend/Frontend.csproj" />
+    <Project Path="frontend_service/src/Frontend.Debug/Frontend.Debug.csproj" />
+    <Project Path="frontend_service/src/Frontend.Wasm/Frontend.Wasm.csproj" />
+  </Folder>
+  <Folder Name="/frontend_service/tests/" />
+  <Folder Name="/gateway_service/" />
+  <Folder Name="/gateway_service/src/">
+    <Project Path="gateway_service/src/Gateway/Gateway.csproj" />
+    <Project Path="gateway_service/src/SharedKernel/SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/gateway_service/src/Modules/">
+    <Project Path="gateway_service/src/Modules/MusicCatalog/MusicCatalogContext.csproj" />
+    <Project Path="gateway_service/src/Modules/PodcastCatalog/PodcastCatalog.csproj" />
+    <Project Path="gateway_service/src/Modules/UserManagement/UserManagement.csproj" />
+  </Folder>
+  <Folder Name="/gateway_service/tests/">
+    <Project Path="gateway_service/tests/Gateway.Tests/Gateway.Tests.csproj" />
+  </Folder>
+  <Folder Name="/outbox_worker_service/" />
+  <Folder Name="/outbox_worker_service/src/">
+    <Project Path="outbox_worker_service/src/OutboxWorker/OutboxWorker.csproj" />
+  </Folder>
+  <Folder Name="/outbox_worker_service/tests/" />
+  <Folder Name="/quality_service/" />
+  <Folder Name="/quality_service/src/">
+    <Project Path="quality_service/src/MusicQualityControl/MusicQualityControl.csproj" />
+    <Project Path="quality_service/src/QualityService/QualityService.csproj" />
+  </Folder>
+  <Folder Name="/quality_service/tests/" />
+</Solution>

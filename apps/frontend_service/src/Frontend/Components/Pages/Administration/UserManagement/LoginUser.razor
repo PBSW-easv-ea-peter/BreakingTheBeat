@@ -1,0 +1,178 @@
+﻿@page "/login"
+@page "/"
+@layout Layout.LoginLayout
+
+@using System.Net.Http.Json
+@using Frontend.Auth
+
+@inject HttpClient Http
+@inject CustomAuthStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Login</PageTitle>
+
+<div class="login-page">
+    <MudPaper Class="login-card"
+              Style="width: 420px; max-width: 90vw;"
+              Elevation="8">
+               <div style="padding: 25px 32px 20px;">
+
+        <MudStack Spacing="3" AlignItems="AlignItems.Center">
+
+            <div class="login-logo">DMG</div>
+            <div class="login-subtitle">DIGITAL DONE RIGHT</div>
+
+            <MudTextField T="string"
+                          Placeholder="Email"
+                          Variant="Variant.Outlined"
+                          Style="width: 360px;"
+                          @bind-Value="_model.Email" />
+
+            <MudTextField T="string"
+                          Placeholder="Password"
+                          InputType="InputType.Password"
+                          Variant="Variant.Outlined"
+                          Style="width: 360px;"
+                          @bind-Value="_model.Password" />
+
+            <MudCheckBox T="bool"
+                         @bind-Checked="_rememberMe"
+                         Label="Remember me"
+                         Color="Color.Secondary"
+                         Style="width: 360px;" />
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Secondary"
+                       Style="width: 360px;"
+                       OnClick="Login"
+                       Disabled="_isLoading">
+
+                @if (_isLoading)
+                {
+                    <MudProgressCircular Indeterminate="true"
+                                         Size="Size.Small"
+                                         Class="me-2" />
+                    <span>Logger ind...</span>
+                }
+                else
+                {
+                    <span>LOG IN</span>
+                }
+
+            </MudButton>
+
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Secondary"
+                       Style="width: 360px;"
+                       OnClick="DevQCLogin"
+                       Disabled="_isLoading">
+                Snyde QC-login
+            </MudButton>
+
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Secondary"
+                       Style="width: 360px;"
+                       OnClick="DevAdminLogin"
+                       Disabled="_isLoading">
+                Snyde Admin-login
+            </MudButton>
+
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Secondary"
+                       Style="width: 360px;"
+                       OnClick="DevContentCreatorLogin"
+                       Disabled="_isLoading">
+                Snyde Content creator-login
+            </MudButton>
+
+            <MudLink Href="#" Typo="Typo.body2" Color="Color.Inherit">
+                Reset password
+            </MudLink>
+
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">
+                    @_error
+                </MudAlert>
+            }
+
+        </MudStack>
+        </div>
+    </MudPaper>
+</div>
+
+@code {
+    private LoginUserRequest _model = new();
+    private string? _error;
+    private bool _isLoading;
+    private bool _rememberMe;
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    private string? ReturnUrl { get; set; }
+
+    private async Task Login()
+    {
+        _error = null;
+        _isLoading = true;
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/auth/login", _model);
+
+            //debugging logs - remove in production
+            var url = new Uri(Http.BaseAddress, "api/auth/login");
+            Console.WriteLine($"Api call sent to: {url}");
+            Console.WriteLine($"Api response: {response.ToString()}");
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _error = "Forkert email eller adgangskode.";
+                return;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<LoginUserResponse>();
+
+            if (string.IsNullOrWhiteSpace(result?.Token))
+            {
+                _error = "Login lykkedes, men API'et returnerede ikke en token.";
+                return;
+            }
+
+            AuthStateProvider.MarkUserAsAuthenticated(result.Token);
+
+            Navigation.NavigateTo(string.IsNullOrWhiteSpace(ReturnUrl) ? "/DashBoard" : ReturnUrl);
+        }
+        catch
+        {
+            _error = "Der opstod en fejl under login.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // Dev shortcuts: the test users from Database/Postgres/seed/03_UserManagement.sql.
+    private const string DevPassword = "Test1234!";
+
+    private async Task DevQCLogin()
+    {
+        _model.Email = "qc@btb.test";
+        _model.Password = DevPassword;
+        await Login();
+    }
+
+    private async Task DevAdminLogin()
+    {
+        _model.Email = "admin@btb.test";
+        _model.Password = DevPassword;
+        await Login();
+    }
+
+    private async Task DevContentCreatorLogin()
+    {
+        _model.Email = "creator@btb.test";
+        _model.Password = DevPassword;
+        await Login();
+    }
+}

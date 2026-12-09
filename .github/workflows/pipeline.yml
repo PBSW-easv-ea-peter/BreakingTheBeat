@@ -9,18 +9,22 @@ jobs:
   build-and-test:
     name: Build and test
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # apps/global.json pins the SDK; dotnet only picks it up from this directory.
+        working-directory: apps
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: apps/global.json
 
       - name: Restore
-        run: dotnet restore BreakingTheBeat.sln
+        run: dotnet restore BreakingTheBeat.slnx
 
       - name: Build
-        run: dotnet build BreakingTheBeat.sln --configuration Release --no-restore
+        run: dotnet build BreakingTheBeat.slnx --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test BreakingTheBeat.sln --configuration Release --no-build
+        run: dotnet test BreakingTheBeat.slnx --configuration Release --no-build

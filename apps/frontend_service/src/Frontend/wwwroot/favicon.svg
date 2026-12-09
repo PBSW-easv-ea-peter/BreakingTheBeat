@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <radialGradient id="g" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#c9b08a"/><stop offset="1" stop-color="#94795a"/></radialGradient>
+ <linearGradient id="horn" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c85f12"/><stop offset="1" stop-color="#f6a04a"/></linearGradient>
+ <radialGradient id="iris" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#f0a040"/><stop offset=".7" stop-color="#c0600f"/><stop offset="1" stop-color="#7a3608"/></radialGradient>
+</defs>
+<!-- horns -->
+<g stroke="#5a2a08" stroke-width="7" stroke-linejoin="round">
+ <path d="M150,205 C120,160 120,110 160,62 C150,110 170,150 205,175 Z" fill="url(#horn)"/>
+ <path d="M362,205 C392,160 392,110 352,62 C362,110 342,150 307,175 Z" fill="url(#horn)"/>
+</g>
+<g stroke="#a54a0a" stroke-width="5" fill="none" stroke-linecap="round">
+ <path d="M135,150 L170,163"/><path d="M134,122 L163,138"/><path d="M144,95 L163,112"/>
+ <path d="M377,150 L342,163"/><path d="M378,122 L349,138"/><path d="M368,95 L349,112"/>
+</g>
+<!-- ears -->
+<g stroke="#4a3a2a" stroke-width="7" stroke-linejoin="round">
+ <path d="M110,270 L18,232 L60,330 Z" fill="#a68a66"/>
+ <path d="M402,270 L494,232 L452,330 Z" fill="#a68a66"/>
+</g>
+<path d="M98,276 L42,252 L66,312 Z" fill="#e0907a"/>
+<path d="M414,276 L470,252 L446,312 Z" fill="#e0907a"/>
+<!-- head -->
+<path d="M426.0,292.0 L435.9,302.9 L424.4,312.4 L431.8,324.2 L419.7,332.5 L427.3,345.7 L411.9,351.8 L415.2,364.8 L401.3,369.9 L404.1,384.3 L387.9,386.7 L388.0,400.7 L372.0,401.6 L369.1,414.6 L354.0,414.5 L350.1,428.6 L334.2,425.2 L327.4,436.9 L312.9,433.3 L304.8,445.7 L290.6,438.9 L280.4,448.7 L267.6,441.7 L256.0,450.2 L244.4,441.7 L231.4,450.1 L221.4,438.9 L206.7,447.2 L199.1,433.3 L184.5,437.3 L177.8,425.2 L162.5,427.6 L158.0,414.5 L141.3,416.4 L140.0,401.6 L122.1,402.3 L124.1,386.7 L107.7,384.4 L110.7,369.9 L95.6,365.4 L100.1,351.8 L83.3,346.2 L92.3,332.5 L80.6,324.2 L87.6,312.4 L73.7,303.0 L86.0,292.0 L76.2,281.1 L87.6,271.6 L80.2,259.8 L92.3,251.5 L86.9,239.0 L100.1,232.2 L95.9,218.8 L110.7,214.1 L106.8,199.1 L124.1,197.3 L124.6,183.8 L140.0,182.4 L141.4,167.8 L158.0,169.5 L161.6,155.0 L177.8,158.8 L184.1,145.9 L199.1,150.7 L207.1,137.9 L221.4,145.1 L231.6,135.4 L244.4,142.3 L256.0,133.9 L267.6,142.3 L280.5,134.8 L290.6,145.1 L305.1,137.4 L312.9,150.7 L328.0,145.7 L334.2,158.8 L349.7,156.1 L354.0,169.5 L370.6,167.7 L372.0,182.4 L388.2,183.0 L387.9,197.3 L403.3,200.3 L401.3,214.1 L418.0,217.9 L411.9,232.2 L427.5,238.2 L419.7,251.5 L432.2,259.7 L424.4,271.6 L437.1,281.1Z" fill="#6e5a44" stroke="#3a2d22" stroke-width="8" stroke-linejoin="round"/>
+<path d="M406.0,300.0 L412.1,310.5 L404.2,320.0 L409.2,331.4 L398.7,339.6 L401.2,351.3 L389.7,358.1 L389.0,369.6 L377.4,375.2 L376.0,387.5 L362.1,390.5 L357.0,400.9 L344.2,403.6 L337.7,413.8 L324.1,414.0 L316.2,424.0 L302.4,421.7 L292.3,429.2 L279.5,426.4 L268.3,433.2 L256.0,428.0 L243.8,432.2 L232.5,426.4 L219.3,430.3 L209.6,421.7 L195.8,424.0 L187.9,414.0 L174.1,414.1 L167.8,403.6 L153.7,402.2 L149.9,390.5 L137.3,386.5 L134.6,375.2 L122.1,370.0 L122.3,358.1 L111.1,351.2 L113.3,339.6 L103.6,331.2 L107.8,320.0 L100.0,310.5 L106.0,300.0 L99.0,289.5 L107.8,280.0 L102.6,268.6 L113.3,260.4 L111.4,248.9 L122.3,241.9 L122.1,230.0 L134.6,224.8 L137.8,213.9 L149.9,209.5 L154.0,198.1 L167.8,196.4 L174.0,185.8 L187.9,186.0 L195.6,175.5 L209.6,178.3 L219.3,169.4 L232.5,173.6 L243.8,167.3 L256.0,172.0 L268.3,167.1 L279.5,173.6 L292.7,169.7 L302.4,178.3 L315.4,177.6 L324.1,186.0 L337.8,186.2 L344.2,196.4 L357.1,199.0 L362.1,209.5 L374.3,213.8 L377.4,224.8 L388.5,230.7 L389.7,241.9 L401.3,248.6 L398.7,260.4 L407.3,269.0 L404.2,280.0 L411.4,289.6Z" fill="url(#g)"/>
+<!-- headphone band (behind horns) -->
+<path d="M68,290 C58,58 454,58 444,290" fill="none" stroke="#1c1715" stroke-width="40" stroke-linecap="round"/>
+<path d="M68,290 C58,58 454,58 444,290" fill="none" stroke="#2e2724" stroke-width="30" stroke-linecap="round"/>
+<path d="M84,240 C86,96 426,96 428,240" fill="none" stroke="#ef7d1e" stroke-width="7" stroke-linecap="round"/>
+<!-- tuft -->
+<path d="M220,160 L232,112 L246,152 L262,98 L272,150 L296,118 L290,162 Z" fill="#8a7357" stroke="#3a2d22" stroke-width="7" stroke-linejoin="round"/>
+<!-- orange mark -->
+<path d="M332,206 C346,230 348,262 338,290" fill="none" stroke="#ec7a22" stroke-width="7" stroke-linecap="round"/>
+<!-- brows -->
+<path d="M150,208 C175,188 210,190 228,206" fill="none" stroke="#3a2d22" stroke-width="15" stroke-linecap="round"/>
+<path d="M284,206 C302,190 337,188 362,208" fill="none" stroke="#3a2d22" stroke-width="15" stroke-linecap="round"/>
+<!-- eyes -->
+<g stroke="#2a1f17" stroke-width="7">
+ <ellipse cx="192" cy="262" rx="52" ry="56" fill="#fbf4e6"/>
+ <ellipse cx="320" cy="262" rx="52" ry="56" fill="#fbf4e6"/>
+</g>
+<circle cx="200" cy="270" r="34" fill="url(#iris)" stroke="#3a1a05" stroke-width="4"/>
+<circle cx="312" cy="270" r="34" fill="url(#iris)" stroke="#3a1a05" stroke-width="4"/>
+<circle cx="200" cy="272" r="17" fill="#1a0f08"/><circle cx="312" cy="272" r="17" fill="#1a0f08"/>
+<circle cx="212" cy="256" r="10" fill="#fff"/><circle cx="324" cy="256" r="10" fill="#fff"/>
+<circle cx="190" cy="285" r="4" fill="#fff"/><circle cx="302" cy="285" r="4" fill="#fff"/>
+<!-- blush -->
+<ellipse cx="140" cy="320" rx="24" ry="13" fill="#e2735a" opacity=".45"/>
+<ellipse cx="372" cy="320" rx="24" ry="13" fill="#e2735a" opacity=".45"/>
+<!-- nose -->
+<path d="M240,318 C240,304 272,304 272,318 C272,330 262,336 256,336 C250,336 240,330 240,318 Z" fill="#c27561" stroke="#5a2e22" stroke-width="5"/>
+<!-- mouth -->
+<path d="M196,350 C220,362 292,362 316,350 C312,392 284,412 256,412 C228,412 200,392 196,350 Z" fill="#5a1414" stroke="#2a1510" stroke-width="7" stroke-linejoin="round"/>
+<path d="M222,396 C236,378 276,378 290,396 C278,410 236,410 222,396 Z" fill="#e0706a"/>
+<path d="M214,356 L224,378 L234,359 Z" fill="#fffaf0"/>
+<path d="M298,356 L288,378 L278,359 Z" fill="#fffaf0"/>
+<!-- headphone cups over the ears -->
+<g>
+ <rect x="40" y="240" width="76" height="130" rx="36" fill="#2e2724" stroke="#1c1715" stroke-width="9"/>
+ <rect x="54" y="256" width="48" height="98" rx="24" fill="#4a403b"/>
+ <circle cx="78" cy="305" r="15" fill="#ef7d1e"/>
+ <rect x="396" y="240" width="76" height="130" rx="36" fill="#2e2724" stroke="#1c1715" stroke-width="9"/>
+ <rect x="410" y="256" width="48" height="98" rx="24" fill="#4a403b"/>
+ <circle cx="434" cy="305" r="15" fill="#ef7d1e"/>
+</g>
+</svg>
