@@ -1,33 +1,28 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Text.Json;
-using Gateway.Contracts.MusicQC;
-using Microsoft.EntityFrameworkCore;
-using MusicCatalogContext.Infrastructure;
+using OutboxWorker.Entities.Dtos;
+using OutboxWorker.Infrastructure.Interfaces;
 
-namespace OutboxWorker;
+namespace OutboxWorker.Domain;
 
 public class MusicQcOutboxProcessor
 {
-    private readonly MusicCatalogDbContext _context;
+    private readonly IOutboxRepository _outboxRepository;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<MusicCatalogOutboxProcessor> _logger;
 
-    public MusicQcOutboxProcessor(MusicCatalogDbContext context, IHttpClientFactory httpClientFactory, ILogger<MusicCatalogOutboxProcessor> logger)
+    public MusicQcOutboxProcessor(IOutboxRepository outboxRepository, IHttpClientFactory httpClientFactory, ILogger<MusicCatalogOutboxProcessor> logger)
     {
-        _context = context;
+        _outboxRepository = outboxRepository;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
     }
 
     public async Task ProcessPendingAsync(CancellationToken cancellationToken)
     {
-        var messages = await _context.OutboxMessages
-            .Where(x => x.ProcessedOnUtc == null)
-            .OrderBy(x => x.OccurredOnUtc)
-            .Take(20)
-            .ToListAsync(cancellationToken);
+        var messages = await _outboxRepository.GetPendingAsync(20, cancellationToken);
 
-        if (!messages.Any())
+        if (messages.Count == 0)
             return;
 
         var client = _httpClientFactory.CreateClient("CatalogApi");
@@ -103,6 +98,6 @@ public class MusicQcOutboxProcessor
             }
         }
 
-        await _context.SaveChangesAsync(cancellationToken);
+        await _outboxRepository.SaveChangesAsync(cancellationToken);
     }
 }
