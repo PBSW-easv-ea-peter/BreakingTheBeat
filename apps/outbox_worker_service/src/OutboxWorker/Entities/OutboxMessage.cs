@@ -1,9 +1,5 @@
 namespace OutboxWorker.Entities;
 
-/// <summary>
-/// A row in the MusicCatalog "OutboxMessage" table. The MusicCatalog module writes these;
-/// the worker only reads them and marks them as processed or failed.
-/// </summary>
 public class OutboxMessage
 {
     public Guid Id { get; private set; }

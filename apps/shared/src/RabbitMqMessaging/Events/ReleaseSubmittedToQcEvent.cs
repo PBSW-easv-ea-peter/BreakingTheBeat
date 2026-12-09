@@ -1,6 +1,7 @@
-namespace OutboxWorker.Entities.Dtos;
+namespace RabbitMqMessaging.Events;
 
-public class ReleaseSubmittedToQcDto
+// A release was created or updated and is ready for quality control.
+public class ReleaseSubmittedToQcEvent : IntegrationEvent
 {
     public Guid ReleaseId { get; init; }
     public string Title { get; init; } = string.Empty;

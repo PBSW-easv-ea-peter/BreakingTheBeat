@@ -46,6 +46,19 @@ services:
     networks:
       - breakingthebeat
 
+  outbox-worker:
+    build:
+      context: .
+      dockerfile: outbox_worker_service/Dockerfile
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      # app_outbox_worker inherits app_background_worker: SELECT and UPDATE on "OutboxMessage".
+      ConnectionStrings__MusicCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicCatalog;Username=app_outbox_worker;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
+      ConnectionStrings__RabbitMq: "amqp://${RABBITMQ_USER:-btb}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in apps/.env}@rabbitmq:5672/"
+      OutboxWorker__Enabled: "true"
+    networks:
+      - breakingthebeat
+
   rabbitmq:
     image: rabbitmq:4-management-alpine
     hostname: rabbitmq
