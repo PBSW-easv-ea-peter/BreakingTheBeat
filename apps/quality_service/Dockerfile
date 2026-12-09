@@ -9,8 +9,11 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8081
 EXPOSE 8081
 
+# libgssapi-krb5-2: Npgsql probes for it at start-up (Kerberos login, which we don't use) and
+# logs "Cannot load library libgssapi_krb5.so.2" when it is missing.
 RUN apt-get update && \
     apt-get upgrade -y && \
+    apt-get install -y --no-install-recommends libgssapi-krb5-2 && \
     rm -rf /var/lib/apt/lists/*
 
 USER $APP_UID
@@ -25,10 +28,12 @@ WORKDIR /src
 COPY ["global.json", "./"]
 COPY ["quality_service/src/QualityService/QualityService.csproj", "quality_service/src/QualityService/"]
 COPY ["quality_service/src/MusicQualityControl/MusicQualityControl.csproj", "quality_service/src/MusicQualityControl/"]
+COPY ["shared/src/RabbitMqMessaging/RabbitMqMessaging.csproj", "shared/src/RabbitMqMessaging/"]
 
 RUN dotnet restore "quality_service/src/QualityService/QualityService.csproj"
 
 COPY ["quality_service/src/", "quality_service/src/"]
+COPY ["shared/src/RabbitMqMessaging/", "shared/src/RabbitMqMessaging/"]
 
 RUN dotnet publish "quality_service/src/QualityService/QualityService.csproj" \
     -c $BUILD_CONFIGURATION \

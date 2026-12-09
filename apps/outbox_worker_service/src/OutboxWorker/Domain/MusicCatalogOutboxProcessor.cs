@@ -72,7 +72,6 @@ public partial class MusicCatalogOutboxProcessor
         return new ReleaseSubmittedToQcEvent
         {
             EventId = message.Id,
-            OccurredOnUtc = message.OccurredOnUtc,
             ReleaseId = payload.ReleaseId,
             Title = payload.Title,
             Version = payload.Version,
@@ -88,7 +87,6 @@ public partial class MusicCatalogOutboxProcessor
         return new ReleaseWithdrawnFromQcEvent
         {
             EventId = message.Id,
-            OccurredOnUtc = message.OccurredOnUtc,
             ReleaseId = payload.ReleaseId
         };
     }

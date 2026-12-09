@@ -43,6 +43,12 @@ namespace MusicQualityControl.Infrastructure
                .ToListAsync();
         }
 
+        public async Task<bool> ExistsByReleaseIdAsync(Guid releaseId)
+        {
+            return await _context.ReleaseQcQueueItems
+                .AnyAsync(x => x.ReleaseId == releaseId);
+        }
+
         public Task<ReleaseQcQueueItem?> GetByIdAsync(Guid id)
         {
             throw new NotImplementedException();

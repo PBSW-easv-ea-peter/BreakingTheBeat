@@ -9,6 +9,7 @@ using MusicQualityControl.Infrastructure;
 using QualityService.Infrastructure.Auth;
 using QualityService.Logging.Behaviors;
 using QualityService.Logging.Middleware;
+using QualityService.Setup;
 using Serilog;
 using Serilog.Enrichers.Span;
 
@@ -92,6 +93,9 @@ namespace QualityService
 
             builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
             builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ExceptionHandlingBehavior<,>));
+
+            // Messaging
+            builder.Services.AddMessaging(builder.Configuration);
 
             builder.Services.AddControllers();
             builder.Services.AddOpenApi();
