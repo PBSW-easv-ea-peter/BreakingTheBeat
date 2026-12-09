@@ -2,6 +2,8 @@
 
 Udkast til issue #13. Afhænger af beslutningerne i #10, se `docs/Synopse_scope.md` (branch `docs/synopse-scope`).
 
+Begrundelserne står i ADR'erne: [0001](adr/0001-events-er-faktum-ikke-kommandoer.md) (faktum), [0002](adr/0002-hybrid-payload-i-events.md) (payload) og [0003](adr/0003-eventid-og-version-pr-release.md) (idempotens og rækkefølge).
+
 ## Principper
 
 1. **Events er faktum, ikke kommandoer.** Et event beskriver, hvad der er sket hos afsenderen, i datid. Navnet nævner ikke modtageren (`ReleaseSubmitted`, ikke `ReleaseSubmittedToQc`). Modtageren afgør selv, hvad eventet betyder for den.
