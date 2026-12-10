@@ -12,25 +12,11 @@
 
         public Task<string> GetDatabaseRole()
         {
-            var httpContext = _httpContextAccessor.HttpContext;
+            var user = _httpContextAccessor.HttpContext?.User;
 
-            if (httpContext is null)
-            {
-                return Task.FromResult("app_background_worker");
-            }
-
-            var user = httpContext.User;
-
-            // Check if this is an authenticated worker request
-            if (httpContext.Request.Headers.TryGetValue("X-Worker-Key", out var workerKey)
-                && !string.IsNullOrEmpty(workerKey))
-            {
-                // Optionally validate the key here too, or trust that
-                // the controller already validated it
-                return Task.FromResult("app_background_worker");
-            }
-
-            if (user.Identity?.IsAuthenticated != true)
+            // Ingen request eller ingen gyldig JWT: mindst privilegerede rolle (fail-closed).
+            // Gateway har intet baggrundsarbejde; det ligger i OutboxWorker.
+            if(user?.Identity?.IsAuthenticated != true)
             {
                 return Task.FromResult("app_anon");
             }
