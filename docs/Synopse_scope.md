@@ -110,16 +110,28 @@ Et track oprettes på en release og reviewes sammen med den. Når releasen er go
 **Afgrænsning:** Modersystemets brugertræ (en bruger ser alt under sig) og tildeling af reviewere er uden for scope.
 
 ### 7. Eventets felter
-Event-carried state transfer, så QC kan vise køen uden at kalde MusicCatalog:
+Event-carried state transfer. Eventet bærer alle felter, der kan reviewes, så QC kan vise både køen og selve reviewet uden at kalde MusicCatalog:
 ```
 ReleaseSubmittedToQc
-  ReleaseId, Title, Version, Artist, Type, EAN, Revision, SubmittedAt
-  Tracks: [ { TrackId, Title, Version, Revision } ]
+  ReleaseId, Type, Revision, SubmittedAt
+  Title, Version, EAN, ReleaseDate, Genre, Language
+  Contributors: [ { Name, Role } ]
+  Tracks: [ {
+    TrackId, Revision,
+    Title, Version, ISRC, Duration, Genre, MetadataLanguage, AudioLanguage,
+    Contributors: [ { Name, Role } ]
+  } ]
 ```
-`Version` er domæne-versionen (radio edit osv.), og en ny version er et nyt track. `Revision` tælles op ved hver indsendelse (beslutning 5), og QC sammenligner den med den sidst godkendte revision.
+- `Version` er domæne-versionen (radio edit osv.), og en ny version er et nyt track.
+- `Revision` tælles op ved hver indsendelse (beslutning 5).
+- Genre og sprog sendes som navne, ikke ID'er. Artisten er en del af `Contributors`, og listen sorteres, så QC kan sammenligne den med sidst reviewede værdi.
+
+QC sammenligner hvert felt med den seneste reviewede værdi og markerer kun de felter, der er ændret (se `docs/QC_dokumentmodel.md`).
 
 ### 8. Audit-log
-QC er også audit-log. Review-historikken indlejres i dokumentet, og poster må kun tilføjes, aldrig ændres eller slettes. Hver post indeholder property, status, bruger-ID (ikke navn), tidspunkt og kommentar.
+QC er også audit-log. Hver property i dokumentet er en liste af poster med indholdet fra MusicCatalog, revision, tidspunkt for review, afgørelse og kommentar. Kommentaren er påkrævet ved afvisning. En post udfyldes én gang ved review og ændres eller slettes aldrig derefter. Historikken viser derfor både, hvad creatoren ændrede, og hvad QC besluttede, så en afløser for den QC-ansvarlige kan se hele forløbet.
+
+**Dataminimering:** Posterne gemmer ikke, hvem der reviewede. Virksomheden har én QC-ansvarlig, og ingen proces kræver, at et review kan henføres til en person. Et bruger-ID kan tilføjes på nye poster senere uden migrering.
 
 **Tænkt grænsetilfælde, bygges ikke:** MongoDB tillader højst 16 MB pr. dokument, hvilket svarer til ca. 50.000 audit-poster. Skulle grænsen nås, er løsningen *outlier pattern*: overflow-dokumenter med `parentId` til hoveddokumentet.
 
