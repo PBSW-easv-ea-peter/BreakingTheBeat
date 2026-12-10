@@ -1,12 +1,14 @@
+using OutboxWorker.Domain;
+
 namespace OutboxWorker;
 
-public class Worker : BackgroundService
+public class OutboxPollingService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfiguration _configuration;
-    private readonly ILogger<Worker> _logger;
+    private readonly ILogger<OutboxPollingService> _logger;
 
-    public Worker(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<Worker> logger)
+    public OutboxPollingService(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<OutboxPollingService> logger)
     {
         _scopeFactory = scopeFactory;
         _configuration = configuration;

@@ -76,7 +76,7 @@ dotnet user-secrets set "WorkerAuth:Key" "<samme nøgle som i Gateway>"
 | `app_admin` | Identity-rollen Admin | Alt i alle fire databaser |
 | `app_content_creator` | Content creator | Læse og skrive i Music- og PodcastCatalog |
 | `app_quality_controller` | Quality controller | Læse Music- og PodcastCatalog og QC-køen, oprette podcast-contributors |
-| `app_background_worker` | Worker og kald med `X-Worker-Key` | Læse og opdatere `OutboxMessage`, tilføje og fjerne i QC-køen |
+| `app_background_worker` | OutboxWorker og QualityServices RabbitMQ-consumer | Læse og opdatere `OutboxMessage`, tilføje og fjerne i QC-køen |
 
 Rollerne er udledt af `PostgresRoleService` og `[Authorize]`-attributterne. GRANTs ligger i bunden af hver baseline-fil.
 
@@ -97,5 +97,5 @@ Fiktive data. ID'er er deterministiske (`md5('<type>:<nøgle>')::uuid`), så de 
 ## Overvejelser (ikke implementeret)
 
 - **Unik ISRC og EAN (MusicCatalog).** I praksis er ISRC unik pr. optagelse og EAN unik pr. udgivelse. Domænet håndhæver det ikke i dag, så det ville være en ny regel og ikke en spejling af eksisterende kode. Kandidat til en migration.
-- **Idempotent QC-modtagelse.** `SubmitReleaseToQcHandler` opretter altid en ny række. Outboxen leverer "mindst én gang", så en gensendt besked giver en dublet i QC-køen. Derfor er indexet på `ReleaseQcQueueItem.ReleaseId` ikke unikt. Løsningen hører til i handleren (idempotent consumer) og ikke i databasen alene.
+- **Unikt index på `ReleaseQcQueueItem.ReleaseId`.** Events leveres "mindst én gang". `SubmitReleaseToQcHandler` springer en udgivelse over, hvis den allerede ligger i QC-køen, så en gensendt besked giver ikke en dublet, så længe QualityService kører som én instans. Kører den som flere instanser, kan to beskeder nå forbi tjekket samtidig, og så bør indexet gøres unikt.
 - **Podcast-endpoints uden rollekrav.** `PodcastController` kræver kun et gyldigt token, ikke en bestemt rolle. Databasen giver kun Admin og Content creator skriveadgang, så en Quality controller, der prøver at oprette en podcast, bliver afvist i databasen i stedet for i API'et. Bør strammes med `[Authorize(Roles = ...)]`.
