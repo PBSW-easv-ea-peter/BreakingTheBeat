@@ -93,24 +93,6 @@ services:
 volumes:
   rabbitmq-data:
 
-  # Service-til-service: kalder quality direkte på netværket, ikke via api-gateway.
-  outbox-worker:
-    build:
-      context: .
-      dockerfile: outbox_worker_service/Dockerfile
-    environment:
-      DOTNET_ENVIRONMENT: Development
-      ConnectionStrings__MusicCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicCatalog;Username=app_outbox_worker;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
-      WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
-      QcApi__BaseUrl: http://quality:8081
-    depends_on:
-      - quality
-    extra_hosts:
-      # Lets DB_HOST=host.docker.internal reach the host machine (needed on Linux).
-      - "host.docker.internal:host-gateway"
-    networks:
-      - breakingthebeat
-
 networks:
   # Created by Database/Postgres/compose.yaml; start the database first.
   breakingthebeat:

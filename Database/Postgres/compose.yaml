@@ -12,6 +12,8 @@ x-flyway: &flyway
   depends_on:
     postgres:
       condition: service_healthy
+  networks:
+    - breakingthebeat
 
 x-flyway-env: &flyway-env
   FLYWAY_USER: ${POSTGRES_USER:-postgres}
@@ -46,11 +48,6 @@ services:
     networks:
       - breakingthebeat
 
-networks:
-  # Shared with apps/compose.dev.yaml. This file creates it, so start the database first.
-  breakingthebeat:
-    name: breakingthebeat
-
   migrate-musiccatalog:
     <<: *flyway
     environment:
@@ -82,6 +79,11 @@ networks:
       FLYWAY_URL: jdbc:postgresql://postgres:5432/MusicQualityControl
     volumes:
       - ./migrations/MusicQualityControl:/flyway/sql:ro,z
+
+networks:
+  # Shared with apps/compose.dev.yaml. This file creates it, so start the database first.
+  breakingthebeat:
+    name: breakingthebeat
 
 volumes:
   pgdata:
