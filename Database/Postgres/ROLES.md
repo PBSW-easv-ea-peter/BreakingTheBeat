@@ -19,7 +19,7 @@ The apps never connect as `postgres`. There are two **login roles** (they can co
 | `app_admin` | group | Users with the Identity role **Admin** | **MusicCatalog, PodcastCatalog, UserManagement:** full read/write. **MusicQualityControl:** read the QC queue only |
 | `app_content_creator` | group | Users with the role **Content creator** (artists/labels) | **MusicCatalog, PodcastCatalog:** full read/write |
 | `app_quality_controller` | group | Users with the role **Quality controller** | **MusicCatalog, PodcastCatalog:** read. **PodcastCatalog:** insert into `Contributor`. **MusicQualityControl:** read the QC queue |
-| `app_background_worker` | group | OutboxWorker, and Gateway requests carrying an `X-Worker-Key` header | **MusicCatalog:** read/update `OutboxMessage`. **MusicQualityControl:** read, insert and delete in `ReleaseQcQueueItem` |
+| `app_background_worker` | group | OutboxWorker (via `app_outbox_worker`) and QualityService's RabbitMQ consumer | **MusicCatalog:** read/update `OutboxMessage`. **MusicQualityControl:** read, insert and delete in `ReleaseQcQueueItem` |
 
 ## Access matrix
 
@@ -33,4 +33,4 @@ R = SELECT, W = INSERT/UPDATE/DELETE, — = no access
 | `app_quality_controller` | R | R, insert `Contributor` | — | R |
 | `app_background_worker` | R + update `OutboxMessage` only | — | — | R, insert, delete |
 
-The role is picked in this order: `X-Worker-Key` header present → `app_background_worker`, no valid token → `app_anon`, then Admin → Content creator → Quality controller. A user with several roles gets the first match.
+The Gateway picks the role in this order: no valid token (or no HTTP request) → `app_anon`, then Admin → Content creator → Quality controller. A user with several roles gets the first match. Request headers never select the role. QualityService gives `app_background_worker` to work without an HTTP request (its RabbitMQ consumer).
