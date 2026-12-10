@@ -7,7 +7,6 @@ All endpoints are defined as controllers in `Controllers/`. Routes using `[contr
 - **Public**: no authentication required
 - **Authenticated**: any valid Bearer JWT
 - **Roles**: Bearer JWT with one of the listed roles
-- **Worker key**: anonymous, but requires the `X-Worker-Key` header (used by the OutboxWorker)
 
 ---
 
@@ -93,13 +92,7 @@ Role abbreviations: **A** = Admin, **CC** = Content creator, **QC** = Quality co
 
 ## Music Quality Control
 
-### QC Releases: `QcReleaseController`
-
-| Method | Route | Body | Auth | Description |
-|---|---|---|---|---|
-| POST | `/api/qc/releases` | `ReleaseSubmittedToQcDto` | Worker key | Receive a release submitted to QC |
-| GET | `/api/qc/releases` | — | Roles: Admin, Quality controller | Get the QC queue |
-| DELETE | `/api/qc/releases/{releaseId:guid}` | — | Worker key | Withdraw a release from QC |
+QC endpoints (`/api/qc/*`) are not in the Gateway. They live in QualityService (`apps/quality_service`), and the api-gateway routes them there.
 
 ---
 
