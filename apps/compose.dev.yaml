@@ -55,6 +55,12 @@ services:
       ConnectionStrings__MusicQualityControlDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=MusicQualityControl;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       ConnectionStrings__RabbitMq: "amqp://${RABBITMQ_USER:-btb}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in apps/.env}@rabbitmq:5672/"
+      # App login with readWrite on QualityControl only (created by Database/Mongo/init/01_app_user.js).
+      ConnectionStrings__QualityMongo: "mongodb://${MONGO_APP_USER:-quality_service}:${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in apps/.env}@mongo:27017/QualityControl?authSource=QualityControl"
+      Mongo__Database: "QualityControl"
+    depends_on:
+      mongo:
+        condition: service_healthy
     networks:
       - breakingthebeat
 
@@ -90,8 +96,32 @@ services:
     networks:
       - breakingthebeat
 
+  mongo:
+    image: mongo:8.0
+    ports:
+      - "27017:27017" # For inspecting documents (Compass/mongosh) during the experiments. Remove afterwards.
+    environment:
+      # Root is only used by the init script and for administration; QualityService uses the app login.
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_ROOT_USER:-root}"
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in apps/.env}"
+      MONGO_APP_DB: "QualityControl"
+      MONGO_APP_USER: "${MONGO_APP_USER:-quality_service}"
+      MONGO_APP_PASSWORD: "${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in apps/.env}"
+    volumes:
+      - mongo-data:/data/db
+      # Runs only when mongo-data is empty. Delete the volume to re-run it.
+      - ../Database/Mongo/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - breakingthebeat
+
 volumes:
   rabbitmq-data:
+  mongo-data:
 
 networks:
   # Created by Database/Postgres/compose.yaml; start the database first.
