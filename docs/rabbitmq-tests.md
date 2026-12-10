@@ -22,6 +22,16 @@ sequenceDiagram
 
 ## Tests
 
+| # | Test | How | Expected | Result |
+|---|---|---|---|---|
+| 1 | New release | Insert a `ReleaseSubmittedToQc` outbox row | The release appears in the QC queue | ✅ Passed |
+| 2 | Withdrawal of a release | Insert a `ReleaseWithdrawnFromQc` row (both payload shapes) | The release is removed from the QC queue | ✅ Passed |
+| 3 | Same event twice | Reset the submitted row to pending, so it is sent again with the same `EventId` | Still one queue item, and the message is acked | ✅ Passed |
+| 4 | QualityService stopped | Stop `quality`, then insert a submitted row | The worker publishes and the event waits in the queue | ✅ Passed |
+| 5 | RabbitMQ restart | Restart `rabbitmq` while the event from test 4 waits, then start `quality` | The event survives and is handled once QualityService starts | ✅ Passed |
+| 6 | Retry while the database is down | Stop Postgres while an event waits, start `quality`, then start Postgres | The message is requeued every 5 s and succeeds once Postgres is back, with nothing in the DLQ | ✅ Passed |
+| 7 | Publishing while RabbitMQ is down | Stop `rabbitmq`, insert a withdrawn row, then start `rabbitmq` | The row stays pending with an error, then is sent once RabbitMQ is back | ✅ Passed |
+
 ### 1. New release: passed
 
 **Steps:** insert a `ReleaseSubmittedToQc` row (`…0001`).
