@@ -117,13 +117,14 @@ ReleaseSubmittedToQc
   Title, Version, EAN, ReleaseDate, Genre, Language
   Contributors: [ { Name, Role } ]
   Tracks: [ {
-    TrackId, Revision,
+    TrackId, Revision, VolumeNumber, TrackNumber,
     Title, Version, ISRC, Duration, Genre, MetadataLanguage, AudioLanguage,
     Contributors: [ { Name, Role } ]
   } ]
 ```
 - `Version` er domæne-versionen (radio edit osv.), og en ny version er et nyt track.
 - `Revision` tælles op ved hver indsendelse (beslutning 5).
+- `VolumeNumber` og `TrackNumber` beskriver releasens struktur. QC reviewer strukturen som én property på releasen (`trackList`).
 - Genre og sprog sendes som navne, ikke ID'er. Artisten er en del af `Contributors`, og listen sorteres, så QC kan sammenligne den med sidst reviewede værdi.
 
 QC sammenligner hvert felt med den seneste reviewede værdi og markerer kun de felter, der er ændret (se `docs/QC_dokumentmodel.md`).
