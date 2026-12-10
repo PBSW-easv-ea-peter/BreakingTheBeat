@@ -31,6 +31,7 @@ sequenceDiagram
 | 5 | RabbitMQ restart | Restart `rabbitmq` while the event from test 4 waits, then start `quality` | The event survives and is handled once QualityService starts | ✅ Passed |
 | 6 | Retry while the database is down | Stop Postgres while an event waits, start `quality`, then start Postgres | The message is requeued every 5 s and succeeds once Postgres is back, with nothing in the DLQ | ✅ Passed |
 | 7 | Publishing while RabbitMQ is down | Stop `rabbitmq`, insert a withdrawn row, then start `rabbitmq` | The row stays pending with an error, then is sent once RabbitMQ is back | ✅ Passed |
+| 8 | Dead-letter queue | Publish invalid JSON, a `null` body and an unknown routing key from the management API, then a valid event | The 3 bad messages end up in the DLQ, and the consumer keeps running and handles the valid event | ✅ Passed |
 
 ### 1. New release: passed
 
@@ -111,6 +112,26 @@ sequenceDiagram
 - QualityService had reconnected on its own and handled the withdrawal at 23:44:33. The queue item was gone, and the queue was empty afterwards.
 - Neither service had to be restarted.
 
+### 8. Dead-letter queue: passed
+
+**Run:** 2026-12-10, 00:10–00:11 UTC.
+
+**Steps:** publish through the management API (`POST /api/exchanges/%2F/<exchange>/publish`, persistent):
+1. `dlq-test-invalid-json`: routing key `music-catalog.release.submitted-to-qc`, a body cut off in the middle of the JSON.
+2. `dlq-test-null-body`: same routing key, body `null`.
+3. `dlq-test-unknown-routing-key`: published to the default exchange with routing key `quality-service.music-catalog`, so it lands straight in the queue with a routing key the consumer doesn't know. Through `btb.music-catalog` an unknown key can't reach the queue, because the queue is only bound to the two release keys.
+4. 3 s later, `dlq-test-valid-after`: a valid `ReleaseSubmittedToQc` event for the test release.
+
+**Result:**
+- All 3 bad messages were rejected within the same second (00:10:41), with one warning each:
+  - `Rejected message dlq-test-invalid-json with routing key music-catalog.release.submitted-to-qc: the body is not a valid event`, plus the `JsonException`
+  - `Rejected message dlq-test-null-body … the body is not a valid event`
+  - `Rejected message dlq-test-unknown-routing-key: unknown routing key quality-service.music-catalog`
+- The queues afterwards: `quality-service.music-catalog` had **0 ready, 0 unacked**, and `quality-service.music-catalog.dlq` had **3 ready**. No message was retried.
+- Each DLQ message kept its body and `message_id`. RabbitMQ added an `x-death` header with `reason = rejected`, `count = 1`, `queue = quality-service.music-catalog` and the original exchange and routing key. So you can see where a dead message came from and why.
+- The consumer kept running: the valid event was handled at 00:10:44, and the queue item has `Version = "After DLQ test"`.
+- **Cleanup:** the DLQ was purged, and a withdraw event removed the test release from the QC queue.
+
 ## Observations
 
 - **Request log is empty:** `LoggingBehavior` logs `Handling {"ValueKind": "Object", "$type": "JsonElement"}` instead of the command's fields. It serialises the request to JSON and back to `object`, which Serilog can't destructure. This was already the case before the messaging work.
@@ -118,3 +139,4 @@ sequenceDiagram
 - **Noisy worker log:** OutboxWorker logs every EF Core query at Information level, so its log is mostly polling queries.
 - **Retry blocks the queue:** during the 5 s retry delay the consumer holds on to the message, and with `ConsumerDispatchConcurrency = 1` no other message is handled in that time. While the database is down that makes no difference, but a single message that keeps failing for its own reasons slows down everything behind it. The retry limit in `rabbitmq_plan.md` "Afterwards" would cap this.
 - **Error column after recovery:** `OutboxMessage.MarkAsProcessed` clears `Error` when a row that failed before is sent, so a processed row never carries an old error.
+- **Unknown routing keys are rare in practice:** the queue is only bound to the routing keys QualityService handles, so a message with another key never reaches it through the exchange. The OutboxWorker publishes with `mandatory: true`, so it gets `NO_ROUTE` instead. The unknown-key branch only catches messages published straight to the queue, or a binding added without a matching `case`.
