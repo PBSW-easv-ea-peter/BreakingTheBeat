@@ -2,7 +2,7 @@
 
 Dokumentmodellen for QualityService' review-data og audit-log (#15). Bygger på beslutningerne i #10, som står i `docs/Synopse_scope.md` (PR #30), og danner grundlag for DBD-synopsens punkt 1 (dokumentmodellering).
 
-**Status:** Udkast. Indexes og repository mangler. Se [Åbne punkter](#åbne-punkter).
+**Status:** Modellen er klar. Repository mangler. Se [Åbne punkter](#åbne-punkter).
 
 ## Udgangspunkt: adgangsmønstre
 
@@ -52,6 +52,7 @@ To collections: `releases` og `tracks`. Typen er givet af collectionen, så `_id
   currentRevision: 3,
   approvedRevision: null,
   status: "ReadyForRecheck",     // afledt værdi, se beslutning 2
+  latestNote: { comment: "Mangler et ciffer", at: ISODate("1998-11-27") },  // afledt værdi, se beslutning 8
   tracks: [                      // reference med fastlåst revision, se beslutning 1
     { trackId: UUID("..."), revision: 3 },   // nyt track, under review
     { trackId: UUID("..."), revision: 1 }    // genbrugt, allerede godkendt
@@ -152,7 +153,7 @@ Når en release bliver `Approved` eller `ReturnedForFixes`, skal MusicCatalog ha
 db.releases.updateOne(
   { _id: releaseId, status: { $ne: "Approved" } },   // kun ved en reel statusændring
   {
-    $set:  { status: "Approved", approvedRevision: 3 },
+    $set:  { status: "Approved", approvedRevision: 3, latestNote: { comment: "...", at: ISODate("...") } },
     $push: { outbox: { id: UUID("..."), type: "ReleaseApproved", revision: 3, at: ISODate("...") } }
   }
 )
@@ -175,8 +176,9 @@ Hvert felt, der kan reviewes, er sin egen property. Listen er fast og defineres 
 
 | Release | Track |
 |---|---|
-| `title`, `version`, `ean`, `releaseDate`, `genre`, `language`, `contributors` | `title`, `version`, `isrc`, `duration`, `genre`, `metadataLanguage`, `audioLanguage`, `contributors` |
+| `title`, `version`, `ean`, `releaseDate`, `genre`, `language`, `contributors`, `trackList` | `title`, `version`, `isrc`, `duration`, `genre`, `metadataLanguage`, `audioLanguage`, `contributors` |
 
+- `trackList` er releasens struktur: volumes, tracks og tracknumre. Den hører til releasen og ikke til et track. Ændres rækkefølgen, markeres den som ændret efter samme regel som andre properties.
 - `genre` og sprog gemmes som det viste navn, ikke som ID. QC skal vise værdien uden at slå op i MusicCatalog.
 - `contributors` er én property med en liste som `content` (navn og rolle). Listen sorteres i eventet, så sammenligningen ikke giver et falsk "ændret" ved en anden rækkefølge.
 
@@ -189,6 +191,47 @@ Hvert felt, der kan reviewes, er sin egen property. Listen er fast og defineres 
 
 **Visningsfelter:** Titel, EAN og artist i A1 hentes fra den seneste post i de tilsvarende properties med `$slice: -1`. De kopieres ikke til topniveau. Kun `type`, som ikke reviewes, ligger på topniveau.
 
+**Afgrænsning:**
+- **Cover og booklet** har sektioner på den eksisterende review-side, men MusicCatalog har ingen assets (`HasCover` og `HasBooklet` er sat til `false` i koden). De er ikke med på listen.
+- **Review-siden** reviewer i dag alle tracks samlet med én godkendelse og én kommentar. Modellen kræver review pr. track og pr. property, fordi godkendelse pr. track er forudsætningen for genbrug (beslutning 1). Modellen er målet. Siden bygges kun om, hvis der er tid.
+
+### 7. Indexes
+Ud over `_id`, som altid er indekseret, er der to indexes:
+
+| # | Forespørgsel | Index |
+|---|---|---|
+| A1 | `releases` filtreret på `status`, sorteret på `submittedAt` | `{ status: 1, submittedAt: 1 }` |
+| A2 | Release på `_id`, tracks med `_id: { $in: [...] }` | `_id` |
+| A3, A4, A5 | Opdatering og læsning på `_id` | `_id` |
+| A6 | Inde i ét dokument | Intet |
+| Outbox | Releases med ventende events | Partial index på `outbox.id` |
+
+```js
+db.releases.createIndex({ status: 1, submittedAt: 1 })
+
+db.releases.createIndex(
+  { "outbox.id": 1 },
+  { partialFilterExpression: { "outbox.id": { $exists: true } } }
+)
+// publisher: db.releases.find({ "outbox.id": { $exists: true } })
+```
+
+**Begrundelse:**
+- **A1:** Feltet med lighedsfilteret står først og sorteringsfeltet bagefter (ESR: Equality, Sort, Range). Køen for én status kan så læses i den rigtige rækkefølge direkte fra indexet uden sortering i hukommelsen. Et index på `status` alene har lav selektivitet, fordi der kun er fire værdier, og der skulle stadig sorteres.
+- **Outbox:** Et partial index indeholder kun dokumenter, der matcher filteret. Det er næsten altid tomt og koster derfor næsten intet at vedligeholde. Publisherens forespørgsel skal gentage filteret, ellers kan MongoDB ikke bruge indexet.
+- **Ingen ekstra indexes på `tracks`:** Alle opslag sker på `_id`.
+
+**Pris:** Hvert index gør skrivninger (A3 og A4) dyrere. To ekstra indexes dækker alle læsninger, så der er ikke flere. Ved MVP'ens datamængder ville en fuld gennemgang af collectionen være lige så hurtig. Indexene er valgt efter adgangsmønstrene, ikke efter den nuværende datamængde.
+
+### 8. `latestNote` gemmes som afledt værdi
+Køen (A1) viser den seneste QC-kommentar for hver release. Den gemmes som `latestNote: { comment, at }` på releasen.
+
+**Begrundelse:** Uden feltet skulle køen for hver release læse alle releasens properties, hente alle dens tracks fra `tracks` og finde den nyeste kommentar på tværs af dem. Med 40 releases á 12 tracks er det omkring 500 dokumenter for at vise 40 korte tekster i den hyppigste forespørgsel. Det er samme begrundelse som for `status` (beslutning 2, *computed pattern*).
+
+**Hvordan:** `RecomputeReleaseStatus` læser allerede releasen og dens tracks efter hvert review. Den finder den nyeste kommentar og sætter `latestNote` i samme `updateOne` som `status` (se beslutning 5). Et færdigt review skifter altid status til `Approved` eller `ReturnedForFixes`, så filteret `status: { $ne: ... }` springer aldrig opdateringen over.
+
+**Hvorfor ikke en samlet note pr. review:** Review-siden har kun kommentarer pr. property og intet felt til en samlet besked. En samlet note ville kræve et nyt felt i UI'et.
+
 ## Afvejninger og grænsetilfælde
 
 - **Tidslinje på tværs af properties** ("hvad skete der i reviewet d. 25/11?") kræver, at alle properties' lister samles og sorteres på `reviewedAt`. Det accepteres, fordi A6 er sjældent.
@@ -199,6 +242,4 @@ Hvert felt, der kan reviewes, er sin egen property. Listen er fast og defineres 
 
 ## Åbne punkter
 
-- [ ] Gemmes `latestNote` på releasen til A1, opdateret i samme skrivning?
-- [ ] Indexes til A1, A2, A4 og outbox-publisheren.
 - [ ] Repository i QC: opret, opdatér og hent.
