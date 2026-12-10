@@ -1,16 +1,34 @@
-# Lokal Postgres med alle Breaking the Beat-databaser.
-# Init-scriptet kører kun mod en tom volume. Genskab fra bunden med:
+# Local Postgres with all Breaking the Beat databases.
+# The init script only runs against an empty volume. Rebuild from scratch with:
 #   docker compose down -v && docker compose up -d
 
 name: breakingthebeat-db
+
+# Shared Flyway setup. One migrate service per database, since Flyway works on one database at a time.
+# baseline/ counts as version 1 (baselineOnMigrate), so migrations/<Database>/ starts at V2__.
+x-flyway: &flyway
+  image: flyway/flyway:13-alpine
+  command: migrate
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-flyway-env: &flyway-env
+  FLYWAY_USER: ${POSTGRES_USER:-postgres}
+  FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+  FLYWAY_LOCATIONS: filesystem:/flyway/sql
+  FLYWAY_CONNECT_RETRIES: "10"
+  FLYWAY_BASELINE_ON_MIGRATE: "true"
+  FLYWAY_BASELINE_VERSION: "1"
+  FLYWAY_BASELINE_DESCRIPTION: baseline
 
 services:
   postgres:
     image: postgres:17
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Kopiér .env.example til .env og sæt POSTGRES_PASSWORD}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Sæt APP_DB_PASSWORD i .env (password for app_gateway og app_outbox_worker)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env (password for app_gateway and app_outbox_worker)}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -19,7 +37,9 @@ services:
       - ./baseline:/db/baseline:ro,z
       - ./seed:/db/seed:ro,z
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      # -h 127.0.0.1: during init the server only listens on the unix socket. Over TCP it is ready
+      # only once init has finished, so Flyway doesn't start before the databases and baseline exist.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -30,6 +50,38 @@ networks:
   # Shared with apps/compose.dev.yaml. This file creates it, so start the database first.
   breakingthebeat:
     name: breakingthebeat
+
+  migrate-musiccatalog:
+    <<: *flyway
+    environment:
+      <<: *flyway-env
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/MusicCatalog
+    volumes:
+      - ./migrations/MusicCatalog:/flyway/sql:ro,z
+
+  migrate-podcastcatalog:
+    <<: *flyway
+    environment:
+      <<: *flyway-env
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/PodcastCatalog
+    volumes:
+      - ./migrations/PodcastCatalog:/flyway/sql:ro,z
+
+  migrate-usermanagement:
+    <<: *flyway
+    environment:
+      <<: *flyway-env
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/UserManagement
+    volumes:
+      - ./migrations/UserManagement:/flyway/sql:ro,z
+
+  migrate-musicqualitycontrol:
+    <<: *flyway
+    environment:
+      <<: *flyway-env
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/MusicQualityControl
+    volumes:
+      - ./migrations/MusicQualityControl:/flyway/sql:ro,z
 
 volumes:
   pgdata:
