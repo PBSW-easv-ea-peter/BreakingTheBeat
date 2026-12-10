@@ -30,4 +30,8 @@
     <Project Path="quality_service/src/QualityService/QualityService.csproj" />
   </Folder>
   <Folder Name="/quality_service/tests/" />
+  <Folder Name="/shared/" />
+  <Folder Name="/shared/src/">
+    <Project Path="shared/src/RabbitMqMessaging/RabbitMqMessaging.csproj" />
+  </Folder>
 </Solution>

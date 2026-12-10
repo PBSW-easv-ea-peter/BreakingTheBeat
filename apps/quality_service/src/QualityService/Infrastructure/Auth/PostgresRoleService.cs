@@ -1,4 +1,4 @@
-namespace QualityService.Infrastructure.Auth
+﻿namespace QualityService.Infrastructure.Auth
 {
     // Maps the caller to the Postgres group role used for the MusicQualityControl database.
     // Only the roles that have grants in 04_MusicQualityControl.sql are mapped.
@@ -15,14 +15,8 @@ namespace QualityService.Infrastructure.Auth
         {
             var httpContext = _httpContextAccessor.HttpContext;
 
+            // No HttpContext: the RabbitMQ consumer handling an event.
             if (httpContext is null)
-            {
-                return Task.FromResult("app_background_worker");
-            }
-
-            // Worker requests: the controller validates the key itself
-            if (httpContext.Request.Headers.TryGetValue("X-Worker-Key", out var workerKey)
-                && !string.IsNullOrEmpty(workerKey))
             {
                 return Task.FromResult("app_background_worker");
             }

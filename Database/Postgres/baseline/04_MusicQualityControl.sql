@@ -15,8 +15,9 @@ CREATE TABLE "ReleaseQcQueueItem" (
 );
 
 -- Opslag sker på ReleaseId (ReleaseQcQueueItemRepository).
--- Bevidst IKKE unik: outboxen leverer "mindst én gang", og SubmitReleaseToQcHandler er ikke idempotent.
--- Et unikt index ville få en gensendt besked til at fejle i det uendelige. Se README.
+-- Not unique for now. Events are delivered at least once, and SubmitReleaseToQcHandler skips a
+-- release that is already queued, so redeliveries create no duplicates while QualityService runs
+-- as one instance. Make it unique if QualityService runs as several instances.
 CREATE INDEX "IX_ReleaseQcQueueItem_ReleaseId" ON "ReleaseQcQueueItem" ("ReleaseId");
 
 -- Rettigheder (roller fra 00_Roles.sql)

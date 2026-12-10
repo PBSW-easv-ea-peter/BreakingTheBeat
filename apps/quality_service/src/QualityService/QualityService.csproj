@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MusicQualityControl\MusicQualityControl.csproj" />
+    <ProjectReference Include="../../../shared/src/RabbitMqMessaging/RabbitMqMessaging.csproj" />
   </ItemGroup>
 
 </Project>

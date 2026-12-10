@@ -14,7 +14,13 @@ public class SubmitReleaseToQcHandler : IRequestHandler<SubmitReleaseToQcCommand
 
     public async Task Handle(SubmitReleaseToQcCommand request, CancellationToken cancellationToken)
     {
-        var item = ReleaseQcQueueItem.Create(
+        // Events are delivered at least once, so the same release can arrive twice.
+        if (await _repository.ExistsByReleaseIdAsync(request.ReleaseId))
+        {
+            return;
+        }
+
+        ReleaseQcQueueItem item = ReleaseQcQueueItem.Create(
             request.ReleaseId,
             request.Title,
             request.Version,
