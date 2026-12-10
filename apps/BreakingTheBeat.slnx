@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/api_gateway_service/" />
+  <Folder Name="/api_gateway_service/src/">
+    <Project Path="api_gateway_service/src/ApiGateway/ApiGateway.csproj" />
+  </Folder>
+  <Folder Name="/api_gateway_service/tests/" />
   <Folder Name="/frontend_service/" />
   <Folder Name="/frontend_service/src/">
     <Project Path="frontend_service/src/Frontend/Frontend.csproj" />

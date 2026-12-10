@@ -6,7 +6,7 @@ Skemaet ejes af SQL-filerne her, ikke af EF Core-migrations.
 |---|---|
 | `baseline/` | Fuldt skema pr. database: `NN_<Database>.sql`. `00_Roles.sql` er cluster-niveau |
 | `seed/` | Testdata pr. database, samme navnekonvention som baseline |
-| `migrations/` | Ændringer til en eksisterende database, efter baseline |
+| `migrations/<Database>/` | Flyway-migrations pr. database, efter baseline (`V2__...sql` og frem) |
 | `experiments/` | Afprøvning, køres aldrig automatisk |
 | `init/` | Init-script som Postgres-containeren kører ved første opstart |
 
@@ -28,6 +28,23 @@ docker compose down -v && docker compose up -d
 ```
 
 Fejler en SQL-fil, stopper init (`ON_ERROR_STOP`). Fejlen står i loggen.
+
+## Migrations (Flyway)
+
+`docker compose up -d` starter også én Flyway-container pr. database (`migrate-musiccatalog` osv.). De venter, til Postgres er klar, kører `flyway migrate` mod deres database og stopper igen.
+
+- Baseline tæller som version 1. Første gang Flyway møder en database, registrerer den baseline i `flyway_schema_history` uden at køre noget (`baselineOnMigrate`).
+- Nye ændringer lægges i `migrations/<Database>/` som `V2__beskrivelse.sql`, `V3__...` osv. Filen køres kun mod den database, hvis mappe den ligger i.
+- Skriv ikke `BEGIN`/`COMMIT` i migrations. Flyway kører hver fil i sin egen transaktion.
+- En migration, der er kørt, må ikke ændres. Flyway tjekker checksummen og fejler. Ret i stedet med en ny migration.
+- Kør migrations igen mod en kørende database (fx efter en ny fil):
+
+```sh
+docker compose up migrate-musiccatalog          # én database
+docker compose logs migrate-musiccatalog        # se resultatet
+```
+
+Flyway logger ind som `POSTGRES_USER` fra `.env`.
 
 ## Forbind applikationerne
 

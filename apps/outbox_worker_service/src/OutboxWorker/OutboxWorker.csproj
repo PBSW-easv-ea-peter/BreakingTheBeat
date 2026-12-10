@@ -17,4 +17,8 @@
     <ProjectReference Include="../../../shared/src/RabbitMqMessaging/RabbitMqMessaging.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\gateway_service\src\Gateway\Gateway.csproj" />
+    <ProjectReference Include="..\..\..\gateway_service\src\Modules\MusicCatalog\MusicCatalogContext.csproj" />
+  </ItemGroup>
 </Project>
