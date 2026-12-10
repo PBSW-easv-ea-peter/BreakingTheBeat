@@ -13,14 +13,16 @@ Undervisningskommentar: hver synopse skal begrænses til **2-3 undersøgelsespun
 Gateway (monolit, MusicCatalog-modul, SQL)
   └─ OutboxMessage (samme transaktion som ændringen)
         └─► OutboxWorker ──► RabbitMQ ──► QualityService (MongoDB)
-                                               └─► event retur til MusicCatalog (godkendt/afvist)
+                                               └─ outbox ──► RabbitMQ ──► consumer i MusicCatalog
+                                                                          (Approved / ReturnedForFixes)
 ```
 
 ### Backend-flow
-1. Et track eller en release ændres/indsendes i MusicCatalog. En outbox-række skrives i samme transaktion.
+1. En content creator trykker "submit for review" i MusicCatalog. Releasen og dens tracks låses (`ReadyForQc`), og en outbox-række skrives i samme transaktion.
 2. OutboxWorker læser outboxen og publicerer et event til RabbitMQ.
 3. QC konsumerer eventet og opretter eller opdaterer dokumentet for det pågældende track eller den pågældende release.
 4. Når en reviewer indsender et review, opdaterer QC dokumentet og tilføjer audit-poster (bruger, status, tidspunkt, kommentar pr. property).
+5. Når QC har afgjort releasen, skriver QC et returevent til sin outbox. MusicCatalog konsumerer det og sætter status til `Approved` eller `Rejected`. Ved `Rejected` låses releasen op, så den kan rettes og indsendes igen.
 
 ### Frontend-flow
 - **Oversigt:** QC-dokumenter med status *Awaiting QC*, *Ready for re-check* eller *Returned for fixes* vises i hver sin fane. Fra MusicCatalog: titel, artist, type, EAN. Fra QC: status, indsendt, seneste QC-note.
@@ -38,7 +40,7 @@ Separate dokumenter for releases og tracks, fordi et track kan indgå i mange re
 
 **Undersøgelsespunkter (vælg 2-3):**
 1. **Robusthed: synkron HTTP vs. broker.** Hvad sker der, når QC, RabbitMQ eller OutboxWorker er nede? Hvordan håndteres at-least-once-levering (idempotens, dubletter, rækkefølge)? *Forsøg:* stop containere under indsendelse, mål om events går tabt eller bliver behandlet to gange.
-2. **Kontrakt og kobling.** Eventdesign: sender MusicCatalog et faktum ("release indsendt") eller en status til modtageren? Hvor meget data skal eventet bære (kun ID eller event-carried state transfer)? Hvordan versioneres kontrakten? I dag deler OutboxWorker kode med `Gateway`. *Forsøg:* ændr eventet og se, hvad der går i stykker.
+2. **Kontrakt og kobling.** Eventdesign: sender MusicCatalog et faktum ("release indsendt") eller en status til modtageren? Hvor meget data skal eventet bære (kun ID eller event-carried state transfer)? Hvordan versioneres kontrakten? I dag deler OutboxWorker kode med `Gateway`. Med returevents (beslutning 3) er der en kontrakt i hver retning. *Forsøg:* ændr eventet og se, hvad der går i stykker.
 3. **Sikkerhed mellem services** *(kandidat til at skære fra).* Service-identitet over for broker og services. `X-Worker-Key` valideres ikke i dag og giver en anden DB-rolle.
 
 ## DBD: Databaser
@@ -63,10 +65,57 @@ Separate dokumenter for releases og tracks, fordi et track kan indgå i mange re
 
 Eventet er det fælles berøringspunkt. Beslutningen om, hvad eventet bærer, påvirker begge synopser.
 
-## Åbne beslutninger
-- Afhænger en release's QC-status af dens tracks' status?
-- Hvem ejer QC-status: sender MusicCatalog et faktum, som QC selv omsætter til status?
-- Returevent til MusicCatalog ved godkendelse eller afvisning: format og håndtering.
-- "For specifik user": tildelt reviewer eller indsendende creator? Findes en tildelingsmodel?
-- Hvilke felter bærer eventet (titel, artist, type, EAN eller kun ID)?
-- Audit-log: gem bruger-ID og slå navnet op ved visning, ikke personnavne i dokumentet.
+## Beslutninger (#10)
+
+### 1. Release-status afhænger af tracks
+En release kan kun godkendes, når releasens egne properties og alle dens tracks er godkendt. Et genbrugt, uændret track skal ikke reviewes igen. Det begrunder separate dokumenter for releases og tracks.
+
+### 2. Ejerskab af status
+- **QC** ejer review-processen: Awaiting QC, Returned for fixes, Ready for re-check og godkendelse pr. track og property.
+- **MusicCatalog** ejer releasens livscyklus: `Draft → ReadyForQc → Approved → Distributed`, og `Rejected` tilbage til redigering.
+
+MusicCatalog sender faktum-events, og QC afgør selv, hvad de betyder. MusicCatalog holder sin egen status, så kunstnerens oversigt og knapper ikke kræver synkrone kald til QC.
+
+### 3. Låsning ved indsendelse
+En release og dens tracks låses, når creatoren trykker "submit for review". De kan ikke rettes, før QC har godkendt dem eller sendt dem retur.
+
+**Begrundelse:** QC er flaskehalsen. En reviewer må ikke bruge tid på en version, der bliver ændret undervejs.
+
+- **Én status under QC.** Releasen står som afventer review, indtil QC har afgjort den. Kataloget skal ikke vide, hvornår reviewet starter, så der er intet `ReviewStarted`-event.
+- **Ingen tilbagetrækning fra creatoren.** Vil creatoren have releasen tilbage, sker det ved henvendelse til QC, som sender den retur med `ReturnedForFixes`. Der er derfor intet `Withdrawn`-event.
+
+**Konsekvens:** Kun QC sender events, mens releasen er låst. Der opstår ikke kapløb mellem en tilbagetrækning og en godkendelse.
+
+### 4. Returevents (bygges)
+QC skriver faktum-events til sin egen outbox. De publiceres til RabbitMQ og håndteres af en idempotent consumer i MusicCatalog:
+```
+ReleaseApproved          (ReleaseId, Revision, ApprovedAt)
+ReleaseReturnedForFixes  (ReleaseId, Revision, ReturnedAt)
+```
+Kommentarer bliver i QC. `Revision` gør det muligt for consumeren at ignorere dubletter og events for en ældre indsendelse.
+
+### 5. Roller i QC
+- **Quality controller:** reviewer releases og tracks. Ingen redigering.
+- **Content creator:** læser reviews og kommentarer, retter i MusicCatalog og indsender igen. Rollen er en mock af hele brugertræet og ser derfor alle reviews. BTB har intet ejerskab.
+- **Admin:** alt.
+
+**Afgrænsning:** Modersystemets brugertræ (en bruger ser alt under sig) og tildeling af reviewere er uden for scope.
+
+### 6. Eventets felter
+Event-carried state transfer, så QC kan vise køen uden at kalde MusicCatalog:
+```
+ReleaseSubmittedToQc
+  ReleaseId, Title, Version, Artist, Type, EAN, Revision, SubmittedAt
+  Tracks: [ { TrackId, Title, Version, Revision } ]
+```
+`Version` er domæne-versionen (radio edit osv.), og en ny version er et nyt track. `Revision` tælles op ved hver ændring, og QC sammenligner den med den sidst godkendte revision.
+
+### 7. Audit-log
+QC er også audit-log. Review-historikken indlejres i dokumentet, og poster må kun tilføjes, aldrig ændres eller slettes. Hver post indeholder property, status, bruger-ID (ikke navn), tidspunkt og kommentar.
+
+**Tænkt grænsetilfælde, bygges ikke:** MongoDB tillader højst 16 MB pr. dokument, hvilket svarer til ca. 50.000 audit-poster. Skulle grænsen nås, er løsningen *outlier pattern*: overflow-dokumenter med `parentId` til hoveddokumentet.
+
+## Åbne spørgsmål
+- **Undersøgelsespunkter:** hvilke 2-3 vælges i hver synopse? *Forslag:* SI 1 og 2, DBD 1 og 3.
+- **Revision (Ea):** hvad bruges som `Revision` på tracks og releases (`UpdatedAt`, rowversion, eller skal den tilføjes)?
+- **`InQc` (Ea):** uden `ReviewStarted` bliver statussen aldrig sat. Skal den fjernes fra `ReleaseStatus`?
