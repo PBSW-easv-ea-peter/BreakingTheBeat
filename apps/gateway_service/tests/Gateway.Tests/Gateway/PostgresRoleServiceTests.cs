@@ -32,6 +32,19 @@ public class PostgresRoleServiceTests
     }
 
     [Fact]
+    public async Task OverrideSet_ReturnsOverriddenRole_OnlyInsideScope()
+    {
+        var service = Build(httpContext: null);
+
+        using (DatabaseRoleOverride.Use(DatabaseRoleOverride.QcEventConsumer))
+        {
+            Assert.Equal("app_qc_event_consumer", await service.GetDatabaseRole());
+        }
+
+        Assert.Equal("app_background_worker", await service.GetDatabaseRole());
+    }
+
+    [Fact]
     public async Task WorkerKeyHeaderPresent_ReturnsBackgroundWorker()
     {
         var ctx = new DefaultHttpContext();

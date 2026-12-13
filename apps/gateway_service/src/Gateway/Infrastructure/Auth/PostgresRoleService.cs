@@ -12,6 +12,12 @@
 
         public Task<string> GetDatabaseRole()
         {
+            // Set explicitly by code without an HTTP request, e.g. the QC event consumer (#20).
+            if (DatabaseRoleOverride.Current is { } overriddenRole)
+            {
+                return Task.FromResult(overriddenRole);
+            }
+
             var httpContext = _httpContextAccessor.HttpContext;
 
             if (httpContext is null)
