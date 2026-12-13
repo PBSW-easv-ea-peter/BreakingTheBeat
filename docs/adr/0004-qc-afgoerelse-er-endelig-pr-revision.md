@@ -13,18 +13,18 @@ Alternativer:
 ## Beslutning
 QC's afgørelse er endelig for den indsendelse, den gælder. Er creatoren uenig, indsendes releasen igen med en ny revision. En godkendt release ændres kun via *takedown*, som er uden for scope. Fejlklik forebygges i brugerfladen (bekræftelse).
 
-MusicCatalog bruger afgørelsen med én atomisk, betinget UPDATE:
+MusicCatalog bruger afgørelsen gennem aggregatet: `Release.ApplyQcDecision(revision, afgørelse)` accepterer kun, hvis releasen venter på QC (`ReadyForQc`/`InQc`) og `revision` er den aktuelle. Ellers er det en dublet eller en ældre revision → ack og log, ikke requeue.
 
-```sql
-UPDATE "Release" SET "Status" = @nyStatus
-WHERE "Id" = @releaseId AND "Revision" = @revision AND "Status" IN ('ReadyForQc', 'InQc');
-```
+### Samtidighed: optimistic concurrency
+Med flere forbruger-replikaer giver "hent → kald metode → gem" risiko for *lost update*. `Release` får derfor et concurrency token (Postgres' `xmin`), så EF Core gemmer med `WHERE "Id" = … AND xmin = <læst værdi>`. Har en anden replika skrevet imellem, påvirkes 0 rækker, og EF kaster `DbUpdateConcurrencyException`. Handleren henter releasen igen og prøver én gang til. Nu afviser aggregatet selv, fordi status allerede er afgjort.
 
-0 rækker = dublet eller ældre revision → ack og log, ikke requeue.
+Fravalgt:
+- **Betinget UPDATE direkte i SQL** (`WHERE "Revision" = @rev AND "Status" IN (…)`): atomisk og kortere, men reglen ligger uden for aggregatet, så invarianterne kan omgås.
+- **Pessimistisk lås** (`SELECT … FOR UPDATE`): virker, men holder en lås, mens handleren arbejder, og konflikter er sjældne her.
 
 ## Konsekvenser
+- ✅ Invarianterne bliver i `Release` (DDD), som i resten af MusicCatalog.
 - ✅ Ingen ProcessedEvents-tabel i MusicCatalog: status + revision afgør, om afgørelsen er brugt.
-- ✅ Ingen *lost update* mellem forbruger-replikaer: tjek og skriv sker i én sætning, og Postgres låser rækken.
-- ✅ Withdraw passer ind som en tredje endelig afgørelse fra QC, hvis det implementeres.
+- ✅ Ingen *lost update* mellem forbruger-replikaer.
+- ⚠️ Retry-logik ved konflikt i handleren.
 - ⚠️ QC skal selv sikre, at der kun sendes én afgørelse pr. revision.
-- ⚠️ Det betingede UPDATE går uden om domænemodellen (`Release`-entiteten). Reglen skal derfor dokumenteres og testes for sig.

@@ -49,23 +49,16 @@ MusicCatalog oversætter selv til sine statusser (princip 1): `ReleaseApproved` 
 
 ## Regler for MusicCatalog (forbrugeren af returevents)
 
-Én atomisk, betinget UPDATE:
-
-```sql
-UPDATE "Release"
-SET    "Status" = @nyStatus
-WHERE  "Id" = @releaseId
-  AND  "Revision" = @revision
-  AND  "Status" IN ('ReadyForQc', 'InQc');
-```
+Afgørelsen går gennem aggregatet: `Release.ApplyQcDecision(revision, afgørelse)` accepterer kun, hvis releasen venter på QC (`ReadyForQc`/`InQc`), og `revision` er den aktuelle.
 
 | Resultat | Betydning | Handling |
 |---|---|---|
-| 1 række | Afgørelsen er brugt. | ack |
-| 0 rækker | Dublet (status er allerede afgjort) eller afgørelse på en ældre revision. | ack og log. **Ikke** requeue, ellers kører beskeden i ring. |
+| Accepteret | Afgørelsen er brugt. | gem → ack |
+| Afvist af aggregatet | Dublet (status er allerede afgjort) eller afgørelse på en ældre revision. | ack og log. **Ikke** requeue, ellers kører beskeden i ring. |
+| `DbUpdateConcurrencyException` | En anden replika skrev imellem. | hent igen og prøv én gang til. |
 | Fejl (ugyldig payload, DB nede) | – | nack → begrænset retry → dead-letter-kø. |
 
-Hvorfor ikke "læs, sammenlign, skriv": Med flere forbruger-replikaer kan to beskeder læse den samme tilstand og overskrive hinanden (*lost update*). Den betingede UPDATE tjekker og skriver i ét trin, og Postgres låser rækken imens.
+Hvorfor concurrency token: Med flere forbruger-replikaer kan "hent, kald metode, gem" give *lost update*. `Release` har Postgres' `xmin` som concurrency token, så EF Core kun gemmer, hvis rækken er uændret siden læsningen (optimistic concurrency, se ADR 0004).
 
 Hvorfor ingen ProcessedEvents-tabel her: Status + revision afgør entydigt, om afgørelsen allerede er brugt, så EventId er ikke nødvendigt til idempotens hos MusicCatalog.
 
