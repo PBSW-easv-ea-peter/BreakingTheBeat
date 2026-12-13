@@ -25,10 +25,12 @@ COPY ["gateway_service/src/Modules/PodcastCatalog/PodcastCatalog.csproj", "gatew
 COPY ["gateway_service/src/Modules/MusicCatalog/MusicCatalogContext.csproj", "gateway_service/src/Modules/MusicCatalog/"]
 COPY ["gateway_service/src/Modules/UserManagement/UserManagement.csproj", "gateway_service/src/Modules/UserManagement/"]
 COPY ["gateway_service/src/SharedKernel/SharedKernel.csproj", "gateway_service/src/SharedKernel/"]
+COPY ["shared/src/RabbitMqMessaging/RabbitMqMessaging.csproj", "shared/src/RabbitMqMessaging/"]
 
 RUN dotnet restore "gateway_service/src/Gateway/Gateway.csproj"
 
 COPY ["gateway_service/src/", "gateway_service/src/"]
+COPY ["shared/src/RabbitMqMessaging/", "shared/src/RabbitMqMessaging/"]
 
 RUN dotnet publish "gateway_service/src/Gateway/Gateway.csproj" \
     -c $BUILD_CONFIGURATION \
