@@ -1,77 +1,94 @@
 # Eventkontrakt: MusicCatalog ↔ QualityService
 
-Udkast til issue #13. Afhænger af beslutningerne i #10, se `docs/Synopse_scope.md` (branch `docs/synopse-scope`).
+Udkast til issue #13 og #20. Følger beslutningerne i `docs/Synopse_scope.md` (PR #30) og `docs/QC_dokumentmodel.md` (PR #33).
 
-Begrundelserne står i ADR'erne: [0001](adr/0001-events-er-faktum-ikke-kommandoer.md) (faktum), [0002](adr/0002-hybrid-payload-i-events.md) (payload) og [0003](adr/0003-eventid-og-version-pr-release.md) (idempotens og rækkefølge).
+Begrundelserne står i ADR'erne: [0001](adr/0001-events-er-faktum-ikke-kommandoer.md) (faktum), [0002](adr/0002-hybrid-payload-i-events.md) (payload), [0003](adr/0003-eventid-og-revision-pr-release.md) (idempotens og revision) og [0004](adr/0004-qc-afgoerelse-er-endelig-pr-revision.md) (én endelig afgørelse pr. revision).
 
 ## Principper
 
 1. **Events er faktum, ikke kommandoer.** Et event beskriver, hvad der er sket hos afsenderen, i datid. Navnet nævner ikke modtageren (`ReleaseSubmitted`, ikke `ReleaseSubmittedToQc`). Modtageren afgør selv, hvad eventet betyder for den.
-   - Eksempel: Ved genindsendelse efter *Returned for fixes* sender MusicCatalog igen `ReleaseSubmitted`. QC ser selv i sit dokument, at releasen tidligere er afvist, og viser den under *Ready for re-check*. MusicCatalog kender ikke QC's statusser.
+   - Eksempel: Ved genindsendelse efter *Returned for fixes* sender MusicCatalog igen `ReleaseSubmitted` med en ny `Revision`. QC ser selv i sit dokument, at releasen tidligere er afvist, og viser den under *Ready for re-check*. MusicCatalog kender ikke QC's statusser.
    - Kilde: Newman, *Building Microservices* (2. udg.), kap. 4, "Events and Messages" og "What's in an Event?" (s. 110–114).
-2. **Hybrid payload.** Eventet bærer de felter, QC skal bruge til oversigten (titel, artist, type, EAN), så QC ikke kalder MusicCatalog synkront for at vise listen. Selve reviewet sker på et snapshot, og releasen er låst for redigering, mens den er i QC. Derfor kan oversigtsdataene ikke blive forældede under et review.
+2. **Hybrid payload.** Eventet bærer de felter, QC skal bruge til oversigten (titel, artist, type, EAN), så QC ikke kalder MusicCatalog synkront for at vise listen. Releasen er låst for redigering, mens den er i QC, så oversigtsdataene kan ikke blive forældede under et review.
 3. **At-least-once levering.** Outboxen kan sende det samme event flere gange. Modtageren skal være idempotent.
-4. **Rækkefølge pr. release.** Events kan ankomme i forkert rækkefølge (fx ved retry). Hvert event bærer et versionsnummer pr. release.
+4. **Revision ejes af MusicCatalog.** `Revision` er en tæller pr. release, der stiger med 1 ved hver indsendelse, i samme transaktion som indsendelsen. Den betyder "hvilken indsendelse". QC tæller ikke selv op: Returevents refererer til den revision, afgørelsen gælder. (To tællere i hver sin database virker kun, så længe siderne skiftes til at handle. Ved fx withdraw kan begge tælle op fra samme tal.)
+5. **Én endelig afgørelse pr. revision.** QC sender præcis én afgørelse pr. indsendelse og kan ikke fortryde den. Er creatoren uenig, indsendes releasen igen (ny revision). Når releasen er godkendt, er en ændring et *takedown*, som er uden for scope.
 
 ## Fælles felter (envelope)
 
 | Felt | Type | Formål |
 |---|---|---|
-| `EventId` | Guid | Entydigt pr. event. Er `OutboxMessage.Id`. Bruges til idempotens: modtageren gemmer behandlede id'er og springer dubletter over. |
-| `EventType` | string | Fx `ReleaseSubmitted`. Er `OutboxMessage.Type`. |
-| `SchemaVersion` | int | Kontraktens version. Starter på 1. Øges ved breaking changes. |
+| `EventId` | Guid | Entydigt pr. event. Er outbox-rækkens id og sendes som `MessageId` i RabbitMQ. Til logning, tracing og idempotens hos QC. |
 | `ReleaseId` | Guid | Nøglen hos modtageren. Ikke EAN, da EAN kan mangle eller blive rettet. |
-| `Version` | long | Tæller pr. release, som øges i samme transaktion som ændringen. Bruges til rækkefølge. |
+| `Revision` | int | MusicCatalogs indsendelsestæller for releasen (princip 4). |
 | `OccurredAtUtc` | DateTime | Hvornår det skete. Til audit og visning, **ikke** til rækkefølge (clock skew). |
-| `ActorUserId` | Guid | Hvem udløste eventet. Kun id: navnet slås op ved visning. |
+
+Eventtypen bestemmes af routing key og klasse, så den står ikke i payloaden.
 
 ## Events fra MusicCatalog
 
+Exchange `btb.music-catalog` (topic, durable). Navnene i koden på master er `ReleaseSubmittedToQcEvent` og `ReleaseWithdrawnFromQcEvent` (se Åbent).
+
 | Event | Ekstra felter | Hvornår |
 |---|---|---|
-| `ReleaseSubmitted` | `Title`, `Artist`, `Type`, `EAN` (nullable), `ReleaseVersion` (nullable) | Releasen indsendes til kontrol, også ved genindsendelse. |
-| `ReleaseWithdrawn` | – | Kunstneren trækker releasen tilbage eller sletter den, før den er færdigbehandlet. |
+| `ReleaseSubmitted` | `Title`, `Version` (fx "Radio edit", nullable), `EAN` (nullable) | Releasen indsendes til kontrol, også ved genindsendelse. `Revision` er steget. |
+| `ReleaseWithdrawn` | – | Releasen trækkes tilbage eller slettes, før den er færdigbehandlet (se Åbent). |
 
 ## Events fra QualityService (returevents)
 
-Sendes via QC's egen outbox (samme mønster).
+Exchange `btb.quality-control` (topic, durable). Sendes via QC's egen outbox.
 
-| Event | Ekstra felter | Hvornår |
+| Event | Routing key | Ekstra felter | Hvornår |
+|---|---|---|---|
+| `ReleaseApproved` | `quality-control.release.approved` | – | Releasen er godkendt. |
+| `ReleaseReturnedForFixes` | `quality-control.release.returned-for-fixes` | – | Releasen sendes retur til rettelser. Kommentaren bliver i QC. |
+
+`OccurredAtUtc` er tidspunktet for afgørelsen (#30's `ApprovedAt`/`ReturnedAt`).
+
+MusicCatalog oversætter selv til sine statusser (princip 1): `ReleaseApproved` → `Approved`, `ReleaseReturnedForFixes` → `Rejected`.
+
+## Regler for MusicCatalog (forbrugeren af returevents)
+
+Én atomisk, betinget UPDATE:
+
+```sql
+UPDATE "Release"
+SET    "Status" = @nyStatus
+WHERE  "Id" = @releaseId
+  AND  "Revision" = @revision
+  AND  "Status" IN ('ReadyForQc', 'InQc');
+```
+
+| Resultat | Betydning | Handling |
 |---|---|---|
-| `ReviewStarted` | – | En reviewer åbner releasen. |
-| `ReleaseApproved` | – | Releasen er godkendt. |
-| `ReleaseRejected` | `Comment` (nullable) | Releasen sendes retur til rettelser. |
+| 1 række | Afgørelsen er brugt. | ack |
+| 0 rækker | Dublet (status er allerede afgjort) eller afgørelse på en ældre revision. | ack og log. **Ikke** requeue, ellers kører beskeden i ring. |
+| Fejl (ugyldig payload, DB nede) | – | nack → begrænset retry → dead-letter-kø. |
 
-`Version` i returevents er QC's egen tæller pr. release.
+Hvorfor ikke "læs, sammenlign, skriv": Med flere forbruger-replikaer kan to beskeder læse den samme tilstand og overskrive hinanden (*lost update*). Den betingede UPDATE tjekker og skriver i ét trin, og Postgres låser rækken imens.
 
-## Regler for modtageren
+Hvorfor ingen ProcessedEvents-tabel her: Status + revision afgør entydigt, om afgørelsen allerede er brugt, så EventId er ikke nødvendigt til idempotens hos MusicCatalog.
 
-1. Findes `EventId` allerede i ProcessedEvents → ack og gør intet (dublet).
-2. Er `Version` ≤ den senest gemte version for `ReleaseId` → ack og gør intet (forældet).
-3. Ellers: opdatér dokumentet **og** gem `EventId` i samme transaktion → ack bagefter.
-4. Kan beskeden ikke behandles (fx ugyldig payload) → retry et begrænset antal gange → dead-letter-kø.
+## Regler for QC (forbrugeren af MusicCatalogs events)
+
+1. Er `Revision` ≤ den senest gemte for `ReleaseId` → ack og gør intet (dublet eller forældet).
+2. Ellers: opdatér dokumentet → ack bagefter.
+3. Kan beskeden ikke behandles → begrænset retry → dead-letter-kø.
 
 ## Eksempel
 
 ```json
 {
   "eventId": "6f1c2a9e-3b7d-4e0a-9c55-1f2e8d4a7b10",
-  "eventType": "ReleaseSubmitted",
-  "schemaVersion": 1,
   "releaseId": "0b8e5d2c-77a4-4f6e-8a31-2c9d0e6f4a55",
-  "version": 3,
-  "occurredAtUtc": "2026-12-09T14:32:10Z",
-  "actorUserId": "a4d2f7c1-1e9b-4c8a-b0f3-5d6e7a8b9c01",
-  "title": "Nattens lys",
-  "artist": "Eksempelartist",
-  "type": "Single",
-  "ean": "5701234567890",
-  "releaseVersion": null
+  "revision": 3,
+  "occurredAtUtc": "2026-12-13T14:32:10Z"
 }
 ```
 
-## Åbent
+## Åbent (gruppemøde man 14/12)
 
-- Hvor bor kontrakten i koden? Forslag: et lille delt projekt med kun records (fx `Contracts.Events`), så OutboxWorker ikke længere refererer til `Gateway.csproj`. Alternativt dokumentation alene, og hver service har sine egne records.
-- `Version` kræver en kolonne pr. release i MusicCatalog (fx `QcSubmissionVersion`), som øges ved hver indsendelse.
-- Skal tracks have egne events, eller følger de altid releasen? (#10: afhænger releasens status af tracks?)
+- **Navne:** Koden på master hedder `ReleaseSubmittedToQc` / `ReleaseWithdrawnFromQc`, der nævner modtageren (strider mod ADR 0001). Omdøbes, eller accepteres det som kendt afvigelse i synopsen?
+- **Withdraw:** #30 siger "ingen tilbagetrækning", men gruppen besluttede 11/12 at beholde den som `WithdrawRequested` → QC afgør. Med princip 5 bliver "withdraw accepteret" blot en tredje endelig afgørelse fra QC. Kun design i synopsen, eller implementeres det?
+- **Revision i MusicCatalog:** `Release` har ingen `Revision`-kolonne endnu. Kræver en migration, og at indsendelsen tæller op.
+- **Tracks:** #33 har også Revision pr. track. Returevents gælder hele releasen.

@@ -14,4 +14,5 @@ Her dokumenterer vi de vigtige arkitekturbeslutninger i forken: hvad vi valgte, 
 |------|-------|--------|
 | [0001](0001-events-er-faktum-ikke-kommandoer.md) | Events er faktum, ikke kommandoer | Foreslået |
 | [0002](0002-hybrid-payload-i-events.md) | Hybrid payload: eventet bærer det, QC's oversigt skal bruge | Foreslået |
-| [0003](0003-eventid-og-version-pr-release.md) | EventId til idempotens og Version pr. release til rækkefølge | Foreslået |
+| [0003](0003-eventid-og-revision-pr-release.md) | EventId til idempotens og Revision pr. release til rækkefølge | Foreslået |
+| [0004](0004-qc-afgoerelse-er-endelig-pr-revision.md) | QC's afgørelse er endelig pr. revision | Foreslået |
