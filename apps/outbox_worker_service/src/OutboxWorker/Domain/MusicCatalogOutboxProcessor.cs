@@ -73,6 +73,7 @@ public partial class MusicCatalogOutboxProcessor
         {
             EventId = message.Id,
             ReleaseId = payload.ReleaseId,
+            Revision = payload.Revision,
             Title = payload.Title,
             Version = payload.Version,
             EAN = payload.EAN

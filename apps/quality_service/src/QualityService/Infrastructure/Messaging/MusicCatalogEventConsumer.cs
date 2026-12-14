@@ -185,6 +185,7 @@ public sealed partial class MusicCatalogEventConsumer : BackgroundService
         {
             EventId = message.EventId,
             ReleaseId = message.ReleaseId,
+            Revision = message.Revision,
             Title = message.Title,
             Version = message.Version,
             EAN = message.EAN

@@ -1,16 +1,19 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MusicQualityControl.Domain.ReadModels;
+using MusicQualityControl.Domain.Reviews;
 using MusicQualityControl.Features.GetQcQueue;
+using MusicQualityControl.Features.Reviews;
 using QualityService.Contracts;
 
 namespace QualityService.Controllers;
 
-// Releases reach the QC queue as RabbitMQ events (see Infrastructure/Messaging/MusicCatalogEventConsumer),
-// so this controller only reads the queue.
+// Releases reach QC as RabbitMQ events (Infrastructure/Messaging/MusicCatalogEventConsumer).
+// The decision goes back to MusicCatalog as an event via the outbox (QcOutboxPublisher).
+// Error status codes come from ExceptionHandlingMiddleware: 400 ArgumentException, 404 KeyNotFound,
+// 409 InvalidOperationException (already decided / wrong revision).
 [Route("api/qc/releases")]
-[Authorize(AuthenticationSchemes = "Bearer")]
+[Authorize(AuthenticationSchemes = "Bearer", Roles = "Admin,Quality controller")]
 [ApiController]
 public class QcReleaseController : ControllerBase
 {
@@ -21,21 +24,55 @@ public class QcReleaseController : ControllerBase
         _mediator = mediator;
     }
 
+    // A1. ?status=AwaitingQc|ReadyForRecheck|ReturnedForFixes|Approved, none = all.
     [HttpGet]
-    [Authorize(Roles = "Admin,Quality controller")]
-    public async Task<IActionResult> GetQcQueue(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetQcQueue([FromQuery] ReleaseReviewStatus? status, CancellationToken cancellationToken)
     {
-        List<ReleaseQcQueueItem> items = await _mediator.Send(new GetQcQueueQuery(), cancellationToken);
+        List<ReleaseReview> reviews = await _mediator.Send(new GetQcQueueQuery(status), cancellationToken);
 
-        IEnumerable<ReleaseQcQueueItemResponse> result = items.Select(x => new ReleaseQcQueueItemResponse(
-            x.Id,
-            x.ReleaseId,
-            x.Title,
-            x.Version,
-            x.EAN,
-            x.ReceivedAtUtc
-        ));
-
-        return Ok(result);
+        return Ok(reviews.Select(r => new ReleaseQcQueueItemResponse(
+            r.Id,
+            r.Id,
+            Latest(r, ReleaseProperties.Title) ?? string.Empty,
+            Latest(r, ReleaseProperties.Version),
+            Latest(r, ReleaseProperties.Ean),
+            r.SubmittedAt,
+            r.Status.ToString(),
+            r.CurrentRevision,
+            r.LatestNote?.Comment)));
     }
+
+    // A2.
+    [HttpGet("{releaseId:guid}")]
+    public async Task<IActionResult> GetRelease(Guid releaseId, CancellationToken cancellationToken)
+    {
+        ReleaseReview r = await _mediator.Send(new GetReleaseReviewQuery(releaseId), cancellationToken);
+
+        return Ok(new ReleaseReviewResponse(
+            r.Id,
+            r.CurrentRevision,
+            r.ApprovedRevision,
+            r.Status.ToString(),
+            r.SubmittedAt,
+            r.LatestNote?.Comment,
+            r.Properties.ToDictionary(
+                p => p.Key,
+                p => p.Value.Select(e => new PropertyEntryResponse(e.Content, e.Revision, e.ReviewedAt, e.Approved, e.Comment)).ToList())));
+    }
+
+    // A3.
+    [HttpPost("{releaseId:guid}/review")]
+    public async Task<IActionResult> SubmitReview(Guid releaseId, [FromBody] SubmitReviewRequest request, CancellationToken cancellationToken)
+    {
+        var decisions = (request.Decisions ?? new())
+            .ToDictionary(d => d.Key, d => new PropertyDecision(d.Value.Approved, d.Value.Comment));
+
+        ReleaseReviewStatus status = await _mediator.Send(
+            new SubmitReviewCommand(releaseId, request.Revision, decisions), cancellationToken);
+
+        return Ok(new SubmitReviewResponse(releaseId, request.Revision, status.ToString()));
+    }
+
+    private static string? Latest(ReleaseReview review, string property) =>
+        review.Properties.TryGetValue(property, out var history) ? history.LastOrDefault()?.Content : null;
 }

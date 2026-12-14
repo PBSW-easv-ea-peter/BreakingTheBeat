@@ -73,6 +73,7 @@ namespace QualityService
                 builder.Configuration["Mongo:Database"]
                 ?? throw new InvalidOperationException("Setting 'Mongo:Database' not found.");
 
+            MusicQualityControl.Infrastructure.Mongo.MongoMapping.Register();
             builder.Services.AddSingleton<IMongoClient>(new MongoClient(mongoConnectionString));
             builder.Services.AddSingleton(sp =>
                 sp.GetRequiredService<IMongoClient>().GetDatabase(mongoDatabaseName));
@@ -102,6 +103,7 @@ namespace QualityService
 
             // Repositories
             builder.Services.AddScoped<IReleaseQcQueueItemRepository, ReleaseQcQueueItemRepository>();
+            builder.Services.AddScoped<MusicQualityControl.Features.Reviews.IReleaseReviewRepository, MusicQualityControl.Infrastructure.Mongo.MongoReleaseReviewRepository>();
 
             // MediatR
             builder.Services.AddMediatR(cfg =>
@@ -149,6 +151,7 @@ namespace QualityService
             {
                 var mongoDb = app.Services.GetRequiredService<IMongoDatabase>();
                 await mongoDb.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
+                await MusicQualityControl.Infrastructure.Mongo.MongoMapping.EnsureIndexesAsync(mongoDb);
                 Log.Information("MongoDB connected: {Database}", mongoDatabaseName);
             }
             catch (Exception ex)
