@@ -12,8 +12,6 @@ using QualityService.Logging.Middleware;
 using QualityService.Setup;
 using Serilog;
 using Serilog.Enrichers.Span;
-using MongoDB.Bson;
-using MongoDB.Driver;
 
 namespace QualityService
 {
@@ -63,19 +61,8 @@ namespace QualityService
                 options.AddInterceptors(interceptor);
             });
 
-            // MongoDB: review data and audit log.
-            // Singleton: MongoClient is thread-safe and owns the connection pool; one per application.
-            var mongoConnectionString =
-                builder.Configuration.GetConnectionString("QualityMongo")
-                ?? throw new InvalidOperationException("Connection string 'QualityMongo' not found.");
-
-            var mongoDatabaseName =
-                builder.Configuration["Mongo:Database"]
-                ?? throw new InvalidOperationException("Setting 'Mongo:Database' not found.");
-
-            builder.Services.AddSingleton<IMongoClient>(new MongoClient(mongoConnectionString));
-            builder.Services.AddSingleton(sp =>
-                sp.GetRequiredService<IMongoClient>().GetDatabase(mongoDatabaseName));
+            // MongoDB: review data and audit log
+            builder.Services.AddMongo(builder.Configuration);
 
             // Authentication: validates JWTs issued by the Gateway
             builder.Services.AddAuthentication("Bearer")
@@ -145,17 +132,7 @@ namespace QualityService
                     SanitizeConnectionString(musicQualityControlConnectionString));
             }
 
-            try
-            {
-                var mongoDb = app.Services.GetRequiredService<IMongoDatabase>();
-                await mongoDb.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
-                Log.Information("MongoDB connected: {Database}", mongoDatabaseName);
-            }
-            catch (Exception ex)
-            {
-                // Log only: Postgres still serves the existing endpoints until #15 moves them to MongoDB.
-                Log.Warning(ex, "MongoDB not reachable: {Database}", mongoDatabaseName);
-            }
+            await app.CheckMongoConnectionAsync();
 
             try
             {
