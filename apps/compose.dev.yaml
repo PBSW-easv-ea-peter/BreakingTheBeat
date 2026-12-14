@@ -39,7 +39,6 @@ services:
       ConnectionStrings__PodcastCatalogDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=PodcastCatalog;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       ConnectionStrings__UserManagementDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=UserManagement;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
-      WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
     networks:
       - breakingthebeat
 

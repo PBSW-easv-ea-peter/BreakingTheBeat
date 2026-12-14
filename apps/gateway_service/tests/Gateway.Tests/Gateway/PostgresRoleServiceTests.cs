@@ -24,33 +24,36 @@ public class PostgresRoleServiceTests
     }
 
     [Fact]
-    public async Task NoHttpContext_ReturnsBackgroundWorker()
+    public async Task NoHttpContext_ReturnsAnon()
     {
+        // Fail-closed: Gateway har intet baggrundsarbejde, så ingen request = mindst privilegerede rolle.
         var role = await Build(httpContext: null).GetDatabaseRole();
 
-        Assert.Equal("app_background_worker", role);
+        Assert.Equal("app_anon", role);
     }
 
     [Fact]
-    public async Task WorkerKeyHeaderPresent_ReturnsBackgroundWorker()
+    public async Task WorkerKeyHeader_AnonymousRequest_DoesNotGrantBackgroundWorker()
     {
+        // Regression for #22: headeren må ikke kunne vælge DB-rollen.
         var ctx = new DefaultHttpContext();
-        ctx.Request.Headers["X-Worker-Key"] = "any-non-empty-value";
-
-        var role = await Build(ctx).GetDatabaseRole();
-
-        Assert.Equal("app_background_worker", role);
-    }
-
-    [Fact]
-    public async Task WorkerKeyHeaderPresentButEmpty_FallsThroughToAnon()
-    {
-        var ctx = new DefaultHttpContext();
-        ctx.Request.Headers["X-Worker-Key"] = "";
+        ctx.Request.Headers["X-Worker-Key"] = "any-value";
 
         var role = await Build(ctx).GetDatabaseRole();
 
         Assert.Equal("app_anon", role);
+    }
+
+    [Fact]
+    public async Task WorkerKeyHeader_AuthenticatedUser_KeepsOwnRole()
+    {
+        // Regression for #22: en bruger med gyldig JWT må ikke eskalere via headeren.
+        var ctx = Authenticated("Content creator");
+        ctx.Request.Headers["X-Worker-Key"] = "any-value";
+
+        var role = await Build(ctx).GetDatabaseRole();
+
+        Assert.Equal("app_content_creator", role);
     }
 
     [Fact]
