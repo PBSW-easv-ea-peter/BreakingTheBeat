@@ -40,6 +40,8 @@ services:
       ConnectionStrings__UserManagementDb: "Host=${DB_HOST:-postgres};Port=${DB_PORT:-5432};Database=UserManagement;Username=app_gateway;Password=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in apps/.env}"
       Jwt__Key: "${JWT_KEY:?Set JWT_KEY in apps/.env}"
       WorkerAuth__Key: "${WORKER_AUTH_KEY:?Set WORKER_AUTH_KEY in apps/.env}"
+      # Consumer of QC's return events (#20).
+      ConnectionStrings__RabbitMq: "amqp://${RABBITMQ_USER:-btb}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in apps/.env}@rabbitmq:5672/"
     networks:
       - breakingthebeat
 
