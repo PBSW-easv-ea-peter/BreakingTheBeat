@@ -209,14 +209,14 @@ public sealed partial class QualityControlEventConsumer : BackgroundService
     [LoggerMessage(Level = LogLevel.Information, Message = "Consuming RabbitMQ queue {QueueName}")]
     private static partial void LogConsumingStarted(ILogger logger, string queueName);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Applied QC decision {Decision} to release {ReleaseId} revision {Revision} (event {EventId})")]
-    private static partial void LogApplied(ILogger logger, QcDecision decision, Guid releaseId, int revision, Guid eventId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applied QC decision {Decision} to release {ReleaseId} revision {Revision} (event {IntegrationEventId})")]
+    private static partial void LogApplied(ILogger logger, QcDecision decision, Guid releaseId, int revision, Guid integrationEventId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Ignored {RoutingKey} for release {ReleaseId} revision {Revision} (event {EventId}): duplicate or older revision")]
-    private static partial void LogIgnored(ILogger logger, string routingKey, Guid releaseId, int revision, Guid eventId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Ignored {RoutingKey} for release {ReleaseId} revision {Revision} (event {IntegrationEventId}): duplicate or older revision")]
+    private static partial void LogIgnored(ILogger logger, string routingKey, Guid releaseId, int revision, Guid integrationEventId);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored {RoutingKey} for unknown release {ReleaseId} (event {EventId})")]
-    private static partial void LogReleaseNotFound(ILogger logger, string routingKey, Guid releaseId, Guid eventId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignored {RoutingKey} for unknown release {ReleaseId} (event {IntegrationEventId})")]
+    private static partial void LogReleaseNotFound(ILogger logger, string routingKey, Guid releaseId, Guid integrationEventId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Concurrency conflict on message {MessageId} with routing key {RoutingKey}. Requeueing it")]
     private static partial void LogConcurrencyConflict(ILogger logger, string routingKey, string? messageId);
