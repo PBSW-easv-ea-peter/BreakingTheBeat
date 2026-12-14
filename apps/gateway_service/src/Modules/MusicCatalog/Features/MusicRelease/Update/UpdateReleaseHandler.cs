@@ -80,6 +80,7 @@ namespace MusicCatalogContext.Features.MusicRelease.Update
                             JsonSerializer.Serialize(new
                             {
                                 ReleaseId = release.Id,
+                                release.Revision,
                                 release.Title,
                                 release.Version,
                                 release.EAN

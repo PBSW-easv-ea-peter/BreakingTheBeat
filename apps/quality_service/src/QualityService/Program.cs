@@ -12,6 +12,8 @@ using QualityService.Logging.Middleware;
 using QualityService.Setup;
 using Serilog;
 using Serilog.Enrichers.Span;
+using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace QualityService
 {
@@ -61,6 +63,21 @@ namespace QualityService
                 options.AddInterceptors(interceptor);
             });
 
+            // MongoDB: review data and audit log.
+            // Singleton: MongoClient is thread-safe and owns the connection pool; one per application.
+            var mongoConnectionString =
+                builder.Configuration.GetConnectionString("QualityMongo")
+                ?? throw new InvalidOperationException("Connection string 'QualityMongo' not found.");
+
+            var mongoDatabaseName =
+                builder.Configuration["Mongo:Database"]
+                ?? throw new InvalidOperationException("Setting 'Mongo:Database' not found.");
+
+            MusicQualityControl.Infrastructure.Mongo.MongoMapping.Register();
+            builder.Services.AddSingleton<IMongoClient>(new MongoClient(mongoConnectionString));
+            builder.Services.AddSingleton(sp =>
+                sp.GetRequiredService<IMongoClient>().GetDatabase(mongoDatabaseName));
+
             // Authentication: validates JWTs issued by the Gateway
             builder.Services.AddAuthentication("Bearer")
                 .AddJwtBearer("Bearer", options =>
@@ -86,6 +103,7 @@ namespace QualityService
 
             // Repositories
             builder.Services.AddScoped<IReleaseQcQueueItemRepository, ReleaseQcQueueItemRepository>();
+            builder.Services.AddScoped<MusicQualityControl.Features.Reviews.IReleaseReviewRepository, MusicQualityControl.Infrastructure.Mongo.MongoReleaseReviewRepository>();
 
             // MediatR
             builder.Services.AddMediatR(cfg =>
@@ -127,6 +145,19 @@ namespace QualityService
                 Log.Information(
                     "MusicQualityControl connection loaded: {ConnectionString}",
                     SanitizeConnectionString(musicQualityControlConnectionString));
+            }
+
+            try
+            {
+                var mongoDb = app.Services.GetRequiredService<IMongoDatabase>();
+                await mongoDb.RunCommandAsync<BsonDocument>(new BsonDocument("ping", 1));
+                await MusicQualityControl.Infrastructure.Mongo.MongoMapping.EnsureIndexesAsync(mongoDb);
+                Log.Information("MongoDB connected: {Database}", mongoDatabaseName);
+            }
+            catch (Exception ex)
+            {
+                // Log only: Postgres still serves the existing endpoints until #15 moves them to MongoDB.
+                Log.Warning(ex, "MongoDB not reachable: {Database}", mongoDatabaseName);
             }
 
             try

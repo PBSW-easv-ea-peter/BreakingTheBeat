@@ -5,6 +5,7 @@
 @using System.Net.Http.Json
 @using MudBlazor
 @using Frontend.Components.Shared
+@using Frontend.Components.Layout
 
 @inject HttpClient Http
 @inject NavigationManager Navigation
@@ -18,7 +19,7 @@
             <div>
                 <MudText Typo="Typo.h4">@(_release?.Title ?? "Release QC Review")</MudText>
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    Review release metadata, assets, tracks and contributors.
+                    @(_qc is null ? "Review release metadata, assets, tracks and contributors." : $"Revision {_qc.Revision} · {_qc.Status}")
                 </MudText>
             </div>
 
@@ -33,7 +34,7 @@
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Success"
                            StartIcon="@Icons.Material.Filled.CheckCircle"
-                           Disabled="@(!CanApprove)"
+                           Disabled="@(!CanApprove || _submitting)"
                            OnClick="ApproveRelease">
                     Approve
                 </MudButton>
@@ -41,12 +42,18 @@
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Error"
                            StartIcon="@Icons.Material.Filled.ReportProblem"
+                           Disabled="@(!CanReturn || _submitting)"
                            OnClick="ReturnForFixes">
                     Return for fixes
                 </MudButton>
             </MudStack>
         </MudStack>
     </MudPaper>
+
+    @if (!string.IsNullOrWhiteSpace(_submitError))
+    {
+        <MudAlert Severity="Severity.Error">@_submitError</MudAlert>
+    }
 
     @if (_isLoading)
     {
@@ -70,57 +77,41 @@
                     <MudPaper Class="pa-4" Elevation="5">
                         <MudText Typo="Typo.h6" Class="mb-3">Release metadata</MudText>
 
-                        <QcReviewRow Label="Title"
-                                     Value="@(_release.Title ?? "-")"
-                                     IsApproved="@_review.TitleApproved"
-                                     IsApprovedChanged="@(value => _review.TitleApproved = value)"
-                                     Comment="@_review.TitleComment"
-                                     CommentChanged="@(value => _review.TitleComment = value)" />
+                        @if (_qc is null)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+                                This release is not in QC (not submitted yet, or withdrawn).
+                            </MudAlert>
+                        }
+                        else
+                        {
+                            @foreach (var property in QcProperties)
+                            {
+                                var p = property;
+                                var state = PropertyState(p.Key);
+                                <QcReviewRow Label="@p.Label"
+                                             Value="@(state.Latest?.Content ?? "-")"
+                                             Changed="@state.Changed"
+                                             PreviousValue="@state.PreviousValue"
+                                             LastComment="@state.LastComment"
+                                             Locked="@(!state.Pending)"
+                                             IsApproved="@_decisions[p.Key].Approved"
+                                             IsApprovedChanged="@(value => _decisions[p.Key].Approved = value)"
+                                             Comment="@_decisions[p.Key].Comment"
+                                             CommentChanged="@(value => _decisions[p.Key].Comment = value)" />
+                            }
+                        }
 
-                        <QcReviewRow Label="Version"
-                                     Value="@(string.IsNullOrWhiteSpace(_release.Version) ? "-" : _release.Version)"
-                                     IsApproved="@_review.VersionApproved"
-                                     IsApprovedChanged="@(value => _review.VersionApproved = value)"
-                                     Comment="@_review.VersionComment"
-                                     CommentChanged="@(value => _review.VersionComment = value)" />
-
-                        <QcReviewRow Label="EAN"
-                                     Value="@(string.IsNullOrWhiteSpace(_release.EAN) ? "-" : _release.EAN)"
-                                     IsApproved="@_review.EanApproved"
-                                     IsApprovedChanged="@(value => _review.EanApproved = value)"
-                                     Comment="@_review.EanComment"
-                                     CommentChanged="@(value => _review.EanComment = value)" />
-
-                        <QcReviewRow Label="Release date"
-                                     Value="@FormatDateOnly(_release.ReleaseDate)"
-                                     IsApproved="@_review.ReleaseDateApproved"
-                                     IsApprovedChanged="@(value => _review.ReleaseDateApproved = value)"
-                                     Comment="@_review.ReleaseDateComment"
-                                     CommentChanged="@(value => _review.ReleaseDateComment = value)" />
-
-                        <QcReviewRow Label="Metadata language"
-                                     Value="@(_release.LanguageName ?? "-")"
-                                     IsApproved="@_review.LanguageApproved"
-                                     IsApprovedChanged="@(value => _review.LanguageApproved = value)"
-                                     Comment="@_review.LanguageComment"
-                                     CommentChanged="@(value => _review.LanguageComment = value)" />
-
-                        <QcReviewRow Label="Genre"
-                                     Value="@(_release.GenreName ?? "-")"
-                                     IsApproved="@_review.GenreApproved"
-                                     IsApprovedChanged="@(value => _review.GenreApproved = value)"
-                                     Comment="@_review.GenreComment"
-                                     CommentChanged="@(value => _review.GenreComment = value)" />
+                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-3">
+                            Not part of the QC review yet (not in the ReleaseSubmitted event):
+                        </MudText>
+                        <DetailRow Label="Release date" Value="@FormatDateOnly(_release.ReleaseDate)" />
+                        <DetailRow Label="Metadata language" Value="@(_release.LanguageName ?? "-")" />
+                        <DetailRow Label="Genre" Value="@(_release.GenreName ?? "-")" />
                     </MudPaper>
 
                     <MudPaper Class="pa-4" Elevation="5">
                         <MudText Typo="Typo.h6" Class="mb-3">Contributors QC</MudText>
-
-                        <QcSectionReview Title="Contributors"
-                                         IsApproved="@_review.ContributorsApproved"
-                                         IsApprovedChanged="@(value => _review.ContributorsApproved = value)"
-                                         Comment="@_review.ContributorsComment"
-                                         CommentChanged="@(value => _review.ContributorsComment = value)" />
 
                         <ContributionDisplay Title="Contributors"
                                              EmptyText="No contributors registered."
@@ -129,12 +120,6 @@
 
                     <MudPaper Class="pa-4" Elevation="5">
                         <MudText Typo="Typo.h6" Class="mb-3">Tracks and volumes QC</MudText>
-
-                        <QcSectionReview Title="Tracks and volume structure"
-                                         IsApproved="@_review.TracksApproved"
-                                         IsApprovedChanged="@(value => _review.TracksApproved = value)"
-                                         Comment="@_review.TracksComment"
-                                         CommentChanged="@(value => _review.TracksComment = value)" />
 
                         @if (_release.Volumes is null || !_release.Volumes.Any())
                         {
@@ -205,12 +190,6 @@
                     <MudPaper Class="pa-4" Elevation="5">
                         <MudText Typo="Typo.h6" Class="mb-3">Cover QC</MudText>
 
-                        <QcSectionReview Title="Cover asset"
-                                         IsApproved="@_review.CoverApproved"
-                                         IsApprovedChanged="@(value => _review.CoverApproved = value)"
-                                         Comment="@_review.CoverComment"
-                                         CommentChanged="@(value => _review.CoverComment = value)" />
-
                         <MudPaper Class="dropzone pa-6 mt-3" Outlined="true">
                             <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2">
                                 <MudIcon Icon="@Icons.Material.Filled.Image"
@@ -231,12 +210,6 @@
                     <MudPaper Class="pa-4" Elevation="5">
                         <MudText Typo="Typo.h6" Class="mb-3">Booklet QC</MudText>
 
-                        <QcSectionReview Title="Booklet asset"
-                                         IsApproved="@_review.BookletApproved"
-                                         IsApprovedChanged="@(value => _review.BookletApproved = value)"
-                                         Comment="@_review.BookletComment"
-                                         CommentChanged="@(value => _review.BookletComment = value)" />
-
                         <MudPaper Class="dropzone pa-6 mt-3" Outlined="true">
                             <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2">
                                 <MudIcon Icon="@Icons.Material.Filled.PictureAsPdf"
@@ -252,6 +225,35 @@
                                 </MudChip>
                             </MudStack>
                         </MudPaper>
+                    </MudPaper>
+
+                    <MudPaper Class="pa-4" Elevation="5">
+                        <MudText Typo="Typo.h6" Class="mb-3">Audit log</MudText>
+                        @if (AuditLog.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">No entries.</MudText>
+                        }
+                        else
+                        {
+                            <MudSimpleTable Dense="true" Elevation="0">
+                                <thead>
+                                    <tr><th>Rev.</th><th>Property</th><th>Content</th><th>Result</th><th>Reviewed</th><th>Comment</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var e in AuditLog)
+                                    {
+                                        <tr>
+                                            <td>@e.Revision</td>
+                                            <td>@e.Property</td>
+                                            <td>@(e.Content ?? "-")</td>
+                                            <td>@(e.Approved switch { true => "Approved", false => "Rejected", null => "Pending" })</td>
+                                            <td>@(e.ReviewedAt?.ToLocalTime().ToString("dd-MM-yyyy HH:mm") ?? "-")</td>
+                                            <td>@(e.Comment ?? "")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        }
                     </MudPaper>
 
                     <MudPaper Class="pa-4" Elevation="5">
@@ -279,8 +281,8 @@
 
                         <MudText Typo="Typo.body2" Color="@(CanApprove ? Color.Success : Color.Error)">
                             @(CanApprove
-                                ? "All QC sections are approved."
-                                : "One or more QC sections are not approved.")
+                                ? "All changed properties are approved."
+                                : "One or more properties are not approved.")
                         </MudText>
                     </MudPaper>
 
@@ -298,21 +300,30 @@
     private bool _isLoading = true;
     private string? _errorMessage;
 
-    private ReleaseQcReviewModel _review = new();
+    private QcReviewDto? _qc;
+    private bool _submitting;
+    private string? _submitError;
+
+    // The properties QC reviews today (docs/QC_dokumentmodel.md, decision 6, subset).
+    private static readonly (string Key, string Label)[] QcProperties =
+        [("title", "Title"), ("version", "Version"), ("ean", "EAN")];
+
+    private readonly Dictionary<string, DecisionModel> _decisions =
+        QcProperties.ToDictionary(p => p.Key, _ => new DecisionModel());
+
 
     private List<ContributionDisplay.ContributionListItem> _contributionItems = [];
 
-    private bool CanApprove =>
-        _review.TitleApproved &&
-        _review.VersionApproved &&
-        _review.EanApproved &&
-        _review.ReleaseDateApproved &&
-        _review.LanguageApproved &&
-        _review.GenreApproved &&
-        _review.ContributorsApproved &&
-        _review.TracksApproved &&
-        _review.CoverApproved &&
-        _review.BookletApproved;
+    private IEnumerable<string> PendingKeys =>
+        QcProperties.Select(p => p.Key).Where(k => PropertyState(k).Pending);
+
+    private bool IsAwaitingDecision => _qc?.Status is "AwaitingQc" or "ReadyForRecheck";
+
+    private bool CanApprove => IsAwaitingDecision && PendingKeys.All(k => _decisions[k].Approved);
+
+    private bool CanReturn => IsAwaitingDecision
+        && PendingKeys.Any(k => !_decisions[k].Approved)
+        && PendingKeys.Where(k => !_decisions[k].Approved).All(k => !string.IsNullOrWhiteSpace(_decisions[k].Comment));
 
     protected override async Task OnInitializedAsync()
     {
@@ -326,6 +337,10 @@
                 _errorMessage = "Release not found.";
                 return;
             }
+
+            var qcResponse = await Http.GetAsync($"api/qc/releases/{ReleaseId}");
+            if (qcResponse.IsSuccessStatusCode)
+                _qc = await qcResponse.Content.ReadFromJsonAsync<QcReviewDto>();
 
             _contributionItems = _release.Contributions
                     .Select(x => new ContributionDisplay.ContributionListItem
@@ -352,26 +367,75 @@
         }
     }
 
-    private async Task ApproveRelease()
+    private Task ApproveRelease() => SubmitReview();
+
+    private Task ReturnForFixes() => SubmitReview();
+
+    // One endpoint for both: QC works out Approved / ReturnedForFixes from the decisions.
+    private async Task SubmitReview()
     {
-        if (!CanApprove)
+        if (_qc is null)
             return;
 
-        await Http.PostAsJsonAsync(
-            $"api/qc/releases/{ReleaseId}/approve",
-            _review);
+        _submitting = true;
+        _submitError = null;
+        try
+        {
+            var request = new
+            {
+                revision = _qc.Revision,
+                decisions = PendingKeys.ToDictionary(
+                    k => k,
+                    k => new { approved = _decisions[k].Approved, comment = _decisions[k].Approved ? null : _decisions[k].Comment })
+            };
 
-        Navigation.NavigateTo("/music-qc");
+            var response = await Http.PostAsJsonAsync($"api/qc/releases/{ReleaseId}/review", request);
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+                _submitError = $"{(int)response.StatusCode}: {error?.Message ?? response.ReasonPhrase}";
+                return;
+            }
+
+            Navigation.NavigateTo("/music-qc");
+        }
+        catch (Exception ex)
+        {
+            _submitError = ex.Message;
+        }
+        finally
+        {
+            _submitting = false;
+        }
     }
 
-    private async Task ReturnForFixes()
+    private record PropertyView(PropertyEntryDto? Latest, bool Pending, bool Changed, string? PreviousValue, string? LastComment);
+
+    // Decision 3 in the document model: the latest entry is pending if not reviewed. It is
+    // "changed" if an earlier entry exists with different content.
+    private PropertyView PropertyState(string key)
     {
-        await Http.PostAsJsonAsync(
-            $"api/qc/releases/{ReleaseId}/return-for-fixes",
-            _review);
+        if (_qc is null || !_qc.Properties.TryGetValue(key, out var history) || history.Count == 0)
+            return new PropertyView(null, false, false, null, null);
 
-        Navigation.NavigateTo("/music-qc");
+        var latest = history[^1];
+        var previous = history.Count > 1 ? history[^2] : null;
+        bool pending = latest.ReviewedAt is null;
+        bool changed = pending && previous is not null && previous.Content != latest.Content;
+        string? lastComment = pending ? previous?.Comment : latest.Comment;
+
+        return new PropertyView(latest, pending, changed, changed ? (previous!.Content ?? "-") : null, lastComment);
     }
+
+    private record AuditEntry(int Revision, string Property, string? Content, bool? Approved, DateTime? ReviewedAt, string? Comment);
+
+    private List<AuditEntry> AuditLog => _qc is null
+        ? []
+        : _qc.Properties
+            .SelectMany(p => p.Value.Select(e => new AuditEntry(e.Revision, p.Key, e.Content, e.Approved, e.ReviewedAt, e.Comment)))
+            .OrderByDescending(e => e.Revision)
+            .ThenBy(e => e.Property)
+            .ToList();
 
     private static string FormatDateOnly(DateTime? date)
     {
@@ -406,38 +470,33 @@
         return parts.Count == 0 ? "-" : string.Join(" · ", parts);
     }
 
-    public class ReleaseQcReviewModel
+    public class DecisionModel
     {
-        public bool TitleApproved { get; set; } = true;
-        public string? TitleComment { get; set; }
-
-        public bool VersionApproved { get; set; } = true;
-        public string? VersionComment { get; set; }
-
-        public bool EanApproved { get; set; } = true;
-        public string? EanComment { get; set; }
-
-        public bool ReleaseDateApproved { get; set; } = true;
-        public string? ReleaseDateComment { get; set; }
-
-        public bool LanguageApproved { get; set; } = true;
-        public string? LanguageComment { get; set; }
-
-        public bool GenreApproved { get; set; } = true;
-        public string? GenreComment { get; set; }
-
-        public bool ContributorsApproved { get; set; } = true;
-        public string? ContributorsComment { get; set; }
-
-        public bool TracksApproved { get; set; } = true;
-        public string? TracksComment { get; set; }
-
-        public bool CoverApproved { get; set; } = true;
-        public string? CoverComment { get; set; }
-
-        public bool BookletApproved { get; set; } = true;
-        public string? BookletComment { get; set; }
+        public bool Approved { get; set; } = true;
+        public string? Comment { get; set; }
     }
+
+    public class QcReviewDto
+    {
+        public Guid ReleaseId { get; set; }
+        public int Revision { get; set; }
+        public int? ApprovedRevision { get; set; }
+        public string Status { get; set; } = string.Empty;
+        public string? LatestNote { get; set; }
+        public Dictionary<string, List<PropertyEntryDto>> Properties { get; set; } = new();
+    }
+
+    public class PropertyEntryDto
+    {
+        public string? Content { get; set; }
+        public int Revision { get; set; }
+        public DateTime? ReviewedAt { get; set; }
+        public bool? Approved { get; set; }
+        public string? Comment { get; set; }
+    }
+
+    public record ErrorResponse(string? Message);
+
 
     public class ReleaseDetailsDto
     {

@@ -34,6 +34,18 @@ namespace MusicCatalogContext.Infrastructure.Configurations
                 .HasMaxLength(50)
                 .IsRequired();
 
+            builder.Property(r => r.Revision)
+                .HasColumnName("Revision")
+                .IsRequired();
+
+            // Optimistic concurrency (ADR 0004): Postgres' system column xmin changes on every update
+            // of the row. EF adds "AND xmin = <value read>" to the UPDATE and throws
+            // DbUpdateConcurrencyException if another writer changed the row in between.
+            builder.Property<uint>("xmin")
+                .HasColumnName("xmin")
+                .HasColumnType("xid")
+                .IsRowVersion();
+
             builder.Property(r => r.ReleaseDate)
                 .HasColumnName("ReleaseDate")
                 .HasColumnType("timestamp without time zone");
