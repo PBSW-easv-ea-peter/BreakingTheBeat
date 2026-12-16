@@ -16,15 +16,30 @@ QC's afgørelse er endelig for den indsendelse, den gælder. Er creatoren uenig,
 MusicCatalog bruger afgørelsen gennem aggregatet: `Release.ApplyQcDecision(revision, afgørelse)` accepterer kun, hvis releasen venter på QC (`ReadyForQc`/`InQc`) og `revision` er den aktuelle. Ellers er det en dublet eller en ældre revision → ack og log, ikke requeue.
 
 ### Samtidighed: optimistic concurrency
-Med flere forbruger-replikaer giver "hent → kald metode → gem" risiko for *lost update*. `Release` får derfor et concurrency token (Postgres' `xmin`), så EF Core gemmer med `WHERE "Id" = … AND xmin = <læst værdi>`. Har en anden replika skrevet imellem, påvirkes 0 rækker, og EF kaster `DbUpdateConcurrencyException`. Handleren henter releasen igen og prøver én gang til. Nu afviser aggregatet selv, fordi status allerede er afgjort.
+Med flere forbruger-replikaer giver "hent → kald metode → gem" risiko for *lost update*. `Release` får derfor et concurrency token (Postgres' `xmin`), så EF Core gemmer med `WHERE "Id" = … AND xmin = <læst værdi>`. Har en anden replika skrevet imellem, påvirkes 0 rækker, og EF kaster `DbUpdateConcurrencyException`. Forbrugeren lægger så beskeden tilbage i køen (se *Retry* nedenfor). Ved genleveringen hentes releasen på ny, og aggregatet afviser selv afgørelsen, fordi status allerede er afgjort.
 
 Fravalgt:
 - **Betinget UPDATE direkte i SQL** (`WHERE "Revision" = @rev AND "Status" IN (…)`): atomisk og kortere, men reglen ligger uden for aggregatet, så invarianterne kan omgås.
 - **Pessimistisk lås** (`SELECT … FOR UPDATE`): virker, men holder en lås, mens handleren arbejder, og konflikter er sjældne her.
 
+### Retry
+Forbrugeren (`QualityControlEventConsumer`) bruger manuel ack (`autoAck: false`) og svarer RabbitMQ sådan:
+
+| Udfald | Svar | Begrundelse |
+|---|---|---|
+| Afgørelsen anvendt | ack | |
+| Afvist af aggregatet (dublet eller ældre revision) | ack + log | Korrekt adfærd. Requeue ville sende beskeden i ring. |
+| Ukendt release | ack + log (warning) | Bliver ikke bedre af at prøve igen. |
+| Ukendt routing key eller ugyldig payload | nack uden requeue → `gateway.quality-control.dlq` | Fejlen er i beskeden, ikke i forbrugeren. Den ligger klar til fejlsøgning. |
+| `DbUpdateConcurrencyException` | nack med requeue, straks | Konflikten er løst, når beskeden kommer igen: aggregatet ser den nye status. |
+| Anden fejl (fx databasen nede) | vent 5 s, nack med requeue | Forbigående fejl. Pausen forhindrer, at beskeden kører i ring med fuld fart. |
+| Servicen lukker ned | nack med requeue | En anden replika eller næste opstart tager den. |
+
+Der er **ingen øvre grænse** for retry ved forbigående fejl: beskeden bliver i køen, til databasen er tilbage. Det er bevidst, fordi en afgørelse fra QC ikke må gå tabt, og fordi ugyldige beskeder allerede sorteres fra til DLQ. Prisen er, at en fejl, der *ikke* er forbigående (fx en bug i handleren), får beskeden til at gå i ring hvert 5. sekund, og med prefetch 10 kan den holde andre beskeder tilbage. Det ses i loggen (`LogHandlerFailed` på error-niveau). En mulig forbedring er en tæller (fx `x-delivery-count` på en quorum queue) med dead-letter efter N forsøg.
+
 ## Konsekvenser
 - ✅ Invarianterne bliver i `Release` (DDD), som i resten af MusicCatalog.
 - ✅ Ingen ProcessedEvents-tabel i MusicCatalog: status + revision afgør, om afgørelsen er brugt.
 - ✅ Ingen *lost update* mellem forbruger-replikaer.
-- ⚠️ Retry-logik ved konflikt i handleren.
+- ⚠️ Konflikter og forbigående fejl løses med requeue uden øvre grænse (se *Retry*).
 - ⚠️ QC skal selv sikre, at der kun sendes én afgørelse pr. revision.
