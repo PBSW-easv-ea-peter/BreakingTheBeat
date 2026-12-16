@@ -2,7 +2,7 @@
 
 Gruppe: Ea Overvad, Peter Ilsted Bech, Sander Elgaard Andersen · System Integration · Aflevering 18. december 2026
 
-Repository: <https://github.com/PBSW-easv-ea-peter/BreakingTheBeat>, commit `82330ce`. Kørselsvejledning: bilag C, *Running the tests*.
+Repository: <https://github.com/PBSW-easv-ea-peter/BreakingTheBeat>, commit [`82330ce`](https://github.com/PBSW-easv-ea-peter/BreakingTheBeat/tree/82330ce28aa4b1197c58a247474ce91d5226fbfa). Kørselsvejledning: bilag C, *Running the tests*.
 
 ## 1. Indledning og motivation
 
