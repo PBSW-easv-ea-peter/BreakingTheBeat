@@ -2,7 +2,7 @@
 
 Gruppe: Ea Overvad, Peter Ilsted Bech, Sander Elgaard Andersen · System Integration · Aflevering 18. december 2026
 
-Repository: <https://github.com/PBSW-easv-ea-peter/BreakingTheBeat>, commit `[commit-hash]`. Kørselsvejledning: bilag C, *Running the tests*.
+Repository: <https://github.com/PBSW-easv-ea-peter/BreakingTheBeat>, commit `82330ce`. Kørselsvejledning: bilag C, *Running the tests*.
 
 ## 1. Indledning og motivation
 
@@ -66,7 +66,7 @@ Hypotesen holder: ingen release gik tabt eller kom dobbelt, uanset om QC, broker
 
 ## Referencer
 
-1.  Newman, S. (2021). *Building Microservices*, 2. udg. O’Reilly. Kap. 3, 4–5, 11 og 12.
+1.  Newman, S. (2021). *Building Microservices*, 2. udg. O’Reilly. Kap. 3, 4–5 og 12.
 2.  System Integration, uge 37: Implementation Labs, “Implement a message client”.
 3.  System Integration, uge 38: Inter-service Communication.
 4.  System Integration, uge 40: First Feature & Testing, “A Note on Contracts”.
