@@ -1,5 +1,14 @@
 # RabbitMQ messaging: manual tests
 
+## Running the tests
+
+Start the database first, because it creates the shared Docker network, then start the system:
+
+```
+docker compose -f Database/Postgres/compose.yaml up -d
+docker compose -f apps/compose.dev.yaml up
+```
+
 ## Flow under test
 
 ```mermaid
@@ -12,7 +21,7 @@ sequenceDiagram
     participant QC as MusicQualityControl DB
 
     OW->>MC: Poll pending rows (every 10 s)
-    OW->>RMQ: Publish event (persistent, MessageId = outbox id)
+    OW->>RMQ: Publish event (persistent, MessageId = EventId)
     OW->>MC: Mark row processed
     RMQ->>Q: Route by routing key
     Q->>QS: Deliver (prefetch 10, manual ack)
