@@ -18,15 +18,11 @@ Hvordan kan asynkron messaging via en message broker sørge for, at en release f
 
 ## 3. Metode og valg
 
-Vi har implementeret indsendelse og tilbagetrækning af en release til QC og fremkaldt fejlene manuelt i Docker Compose. En dublet fremkaldes ved at nulstille en sendt outbox-række (samme `EventId`), og ugyldige beskeder sendes via RabbitMQ’s management-API (trin i bilag C).
+Vi har implementeret indsendelse og tilbagetrækning af en release til QC og fremkaldt fejlene manuelt i Docker Compose. En dublet fremkaldes ved at nulstille en sendt outbox-række (samme `EventId` og `ReleaseId`; QC genkender den på `ReleaseId`), og ugyldige beskeder sendes via RabbitMQ’s management-API (trin i bilag C).
 
 **Hypotese:** Løsningen er pålidelig, hvis ingen release går tabt, og ingen release optræder mere end én gang på QC’s gennemgangsliste (de releases, der venter på manuel kontrol) i nogen af scenarierne.
 
-| Valg                        | Valgt                              | Alternativ                   | Begrundelse                                                                                       |
-|-----------------------------|------------------------------------|------------------------------|---------------------------------------------------------------------------------------------------|
-| Transport OutboxWorker → QC | RabbitMQ                           | HTTP med retry/QoS           | HTTP kræver, at QC kører og kendes af afsenderen; en broker opbevarer beskeden [1, kap. 4–5; 3] |
-| Kontrakter                  | Delt `RabbitMqMessaging`-bibliotek | Hver service sine egne typer | Kun eventene deles, så formændringer fanges ved kompilering; QC mapper til egne typer og beholder sit eget sprog. Prisen er koblede deploys [1, kap. 5; 2; 4] |
-| Opsplitning                 | Strangler Fig                      | Big bang                     | Ét modul ad gangen, kan rulles tilbage [1, kap. 3]                                              |
+Vi valgte RabbitMQ frem for HTTP med retry, et delt kontraktbibliotek (`RabbitMqMessaging`) frem for egne typer i hver service og Strangler Fig frem for big bang. Alternativer og begrundelser står i bilag E.
 
 ## 4. Analyse og resultater
 
@@ -35,32 +31,23 @@ I monolitten (v1) havde QC-modulet egen tabel, refererede kun SharedKernel og fi
 - **Rækken stemples først efter broker-bekræftelse (publisher confirm):** et nedbrud mellem gem og publicering mister intet. Prisen er **at-least-once**: et nedbrud efter publicering, men før stemplet, sender beskeden igen.
 - **Idempotent handler:** handleren tjekker, om releasen allerede ligger i QC (`ReleaseId`), så en dublet springes over, og en tilbagetrækning af noget, der ikke findes, tæller som succes. Det gør at-least-once til effectively-once [1, kap. 12].
 
-Derudover er køen durable, QC ack’er først, når beskeden er gemt, og forbigående fejl sættes i kø igen, mens permanente fejl (ugyldig JSON, `null`, ukendt routing key) går til en dead-letter-kø [5].
+Derudover er køen durable og beskederne persistente, QC ack’er først, når beskeden er gemt, og forbigående fejl sættes i kø igen, mens permanente fejl (ugyldig JSON, `null`, ukendt routing key) går til en dead-letter-kø [5].
 
-**Resultater** (bilag C)
+**Resultater:** I alle seks scenarier (QC nede, RabbitMQ genstartet, RabbitMQ nede ved publicering, QC’s database nede, dubleret event og ugyldige beskeder) gik ingen release tabt, og ingen optrådte to gange. De tre ugyldige beskeder endte i dead-letter-køen, og forbrugeren kørte videre (tabel i bilag F, testlog i bilag C).
 
-| Scenarie                      | Resultat                                                                     |
-|-------------------------------|------------------------------------------------------------------------------|
-| QC nede                       | Eventen ventede i køen og blev håndteret inden for 1 sek., efter QC startede |
-| RabbitMQ genstartet           | Beskeden overlevede, begge services genoprettede forbindelsen selv           |
-| RabbitMQ nede ved publicering | Rækken forblev ventende og blev sendt 12 sek., efter brokeren var tilbage    |
-| Database nede                 | Sat i kø igen 5 gange, lykkedes efter genopretning, DLQ tom                  |
-| Dubleret event                | Stadig præcis 1 element på gennemgangslisten                                 |
-| Ugyldige beskeder             | 3 i DLQ, consumeren kørte videre                                             |
-
-**Analyse:** Da QC var nede, og da RabbitMQ genstartede, lå beskeden i den durable kø: brokeren afkobler afsender og modtager i tid [1, kap. 4]. Da RabbitMQ var nede ved publicering, kom der ingen publisher confirm, så rækken blev ikke stemplet og blev sendt, da brokeren var tilbage. Outboxen dækker dermed det hul, brokeren ikke kan dække. Dubletten lå to gange i RabbitMQ-køen, men gav stadig ét element på gennemgangslisten, fordi handleren genkender releasen. Uden den ville at-least-once give to reviews af samme release. At DLQ var tom, da databasen var nede, viser, at skellet mellem forbigående og permanente fejl virker: en database, der kommer igen, er ikke en poison message. Ingen release gik tabt, og ingen optrådte to gange, så hypotesen holder for de testede scenarier. Forbehold: fejlene er fremkaldt manuelt og én ad gangen, og hverken et rigtigt nedbrud af OutboxWorker eller den dublet, det ville give, er testet. At intet går tabt dér, bygger på designet: rækken stemples først efter publisher confirm.
+**Analyse:** Da QC var nede, og da RabbitMQ genstartede, lå beskeden i den durable kø: brokeren afkobler afsender og modtager i tid [1, kap. 4]. Da RabbitMQ var nede, kunne OutboxWorker ikke publicere, så rækken blev ikke stemplet og blev sendt, da brokeren var tilbage. Outboxen dækker dermed det hul, brokeren ikke kan dække. Dubletten lå to gange i RabbitMQ-køen, men gav stadig ét element på gennemgangslisten, fordi handleren genkender releasen. Uden den ville at-least-once give to reviews af samme release. At DLQ var tom, da QC’s database var nede, viser, at skellet mellem forbigående og permanente fejl virker for de testede fejltyper: en database, der kommer igen, er ikke en poison message. Andre permanente fejl prøves igen uden ende (se afvejninger). Ingen release gik tabt, og ingen optrådte to gange, så hypotesen holder for de testede scenarier. Forbehold: fejlene er fremkaldt manuelt og én ad gangen, og hverken et rigtigt nedbrud af OutboxWorker eller den dublet, det ville give, er testet. At intet går tabt dér, bygger på designet: rækken stemples først efter publisher confirm.
 
 **Hvad vandt vi i forhold til HTTP?** Leveringsgarantien var allerede at-least-once i v1, fordi rækken ventede, til kaldet lykkedes. Gevinsten er afkoblingen: QC henter i sit eget tempo, nye forbrugere kan lytte med uden ændringer i afsenderen, og fejlhåndteringen ligger hos broker og forbruger.
 
 **Afvejninger:**
 
-- Ingen grænse for retries: en besked, der bliver ved med at fejle, prøves i det uendelige og blokerer beskederne bag sig (dispatch concurrency 1).
+- Ingen grænse for retries: en besked, der bliver ved med at fejle, prøves i det uendelige og forsinker beskederne bag sig (5 sek. pr. forsøg, dispatch concurrency 1).
 - Polling hvert 10. sek. giver forsinkelse og eventual consistency: releasen er `ReadyForQc` i MusicCatalog, før den er på QC’s gennemgangsliste. Det er acceptabelt, når et menneske gennemgår listen.
-- Rækkefølgen er ikke garanteret: sættes en tilbagetrækning i kø igen, mens releasen indsendes på ny, kan den slette den nye indsendelse. Dedup på `EventId` fanger kun gentagne beskeder; rækkefølge kræver fx et versionsnummer pr. release.
+- Rækkefølgen er ikke garanteret: sættes en tilbagetrækning i kø igen, mens releasen indsendes på ny, kan den slette den nye indsendelse. Tjekket på `ReleaseId` fanger kun gentagne beskeder; rækkefølge kræver fx et sekvensnummer pr. release, der også stiger ved tilbagetrækning.
 
 ## 5. Konklusion
 
-Hypotesen holder: ingen release gik tabt eller kom dobbelt, uanset om QC, brokeren eller databasen var nede, og dubletter og ugyldige beskeder blev håndteret. Det skyldes outboxen, en durable broker og en idempotent forbruger med dead-letter-kø. Prisen er eventual consistency mellem MusicCatalog og QC. Usikkert er rækkefølgen: idempotensen beskytter mod dubletter, men ikke mod en tilbagetrækning, der kommer efter en ny indsendelse. Testene er manuelle og siger intet om belastning eller langsomme downstream-services.
+Hypotesen holder: ingen release gik tabt eller kom dobbelt, uanset om QC, brokeren eller QC’s database var nede, og dubletter og ugyldige beskeder blev håndteret. Det skyldes outboxen, en durable broker og en idempotent forbruger med dead-letter-kø. Prisen er eventual consistency mellem MusicCatalog og QC. Usikkert er rækkefølgen: idempotensen beskytter mod dubletter, men ikke mod en tilbagetrækning, der kommer efter en ny indsendelse. Testene er manuelle og siger intet om belastning eller langsomme downstream-services.
 
 **Perspektiv:** Var det let at skære QC ud? Modulgrænsen holdt. Det svære var det, der lå mellem modulerne: transport, kontrakter og fejlhåndtering. Næste integrationsproblem er klienten: den skal nu nå to services, hvilket peger mod en API-gateway (bilag D).
 
@@ -78,3 +65,24 @@ Hypotesen holder: ingen release gik tabt eller kom dobbelt, uanset om QC, broker
 - B. Flow med RabbitMQ: `docs/qc-flow-rabbitmq.md`
 - C. Testlog for messaging: `docs/rabbitmq-tests.md`
 - D. Testlog for API-gatewayen: `docs/api-gateway-tests.md`
+- E. Valg og alternativer (nedenfor)
+- F. Resultater (nedenfor)
+
+### Bilag E: Valg og alternativer
+
+| Valg                        | Valgt                              | Alternativ                   | Begrundelse                                                                                       |
+|-----------------------------|------------------------------------|------------------------------|---------------------------------------------------------------------------------------------------|
+| Transport OutboxWorker → QC | RabbitMQ                           | HTTP med retry/QoS           | HTTP kræver, at QC kører og kendes af afsenderen; en broker opbevarer beskeden [1, kap. 4–5; 3] |
+| Kontrakter                  | Delt `RabbitMqMessaging`-bibliotek | Hver service sine egne typer | Kun eventene deles, så formændringer mellem OutboxWorker og QC fanges ved kompilering (MusicCatalogs outbox-payload er utypet JSON); QC mapper til egne typer og beholder sit eget sprog. Prisen er koblede deploys [1, kap. 5; 2; 4] |
+| Opsplitning                 | Strangler Fig                      | Big bang                     | Ét modul ad gangen, kan rulles tilbage [1, kap. 3]                                              |
+
+### Bilag F: Resultater
+
+| Scenarie                      | Resultat                                                                     |
+|-------------------------------|------------------------------------------------------------------------------|
+| QC nede                       | Eventen ventede i køen og blev håndteret inden for 1 sek., efter QC startede |
+| RabbitMQ genstartet           | Beskeden overlevede, begge services genoprettede forbindelsen selv           |
+| RabbitMQ nede ved publicering | Rækken forblev ventende og blev sendt 12 sek., efter brokeren var tilbage    |
+| QC’s database nede            | Sat i kø igen 5 gange, lykkedes efter genopretning, DLQ tom                  |
+| Dubleret event                | Stadig præcis 1 element på gennemgangslisten                                 |
+| Ugyldige beskeder             | 3 i DLQ, consumeren kørte videre                                             |
