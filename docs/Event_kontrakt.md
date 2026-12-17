@@ -9,7 +9,7 @@ Begrundelserne står i ADR'erne: [0001](adr/0001-events-er-faktum-ikke-kommandoe
 1. **Events er faktum, ikke kommandoer.** Et event beskriver, hvad der er sket hos afsenderen, i datid. Navnet nævner ikke modtageren (`ReleaseSubmitted`, ikke `ReleaseSubmittedToQc`). Modtageren afgør selv, hvad eventet betyder for den.
    - Eksempel: Ved genindsendelse efter *Returned for fixes* sender MusicCatalog igen `ReleaseSubmitted` med en ny `Revision`. QC ser selv i sit dokument, at releasen tidligere er afvist, og viser den under *Ready for re-check*. MusicCatalog kender ikke QC's statusser.
    - Kilde: Newman, *Building Microservices* (2. udg.), kap. 4, "Events and Messages" og "What's in an Event?" (s. 110–114).
-2. **Hybrid payload.** Eventet bærer de felter, QC skal bruge til oversigten (titel, artist, type, EAN), så QC ikke kalder MusicCatalog synkront for at vise listen. Releasen er låst for redigering, mens den er i QC, så oversigtsdataene kan ikke blive forældede under et review.
+2. **Hybrid payload.** Eventet bærer de felter, QC skal bruge til oversigten (titel, version, EAN), så QC ikke kalder MusicCatalog synkront for at vise listen. Releasen er låst for redigering, mens den er i QC, så oversigtsdataene kan ikke blive forældede under et review.
 3. **At-least-once levering.** Outboxen kan sende det samme event flere gange. Modtageren skal være idempotent.
 4. **Revision ejes af MusicCatalog.** `Revision` er en tæller pr. release, der stiger med 1 ved hver indsendelse, i samme transaktion som indsendelsen. Den betyder "hvilken indsendelse". QC tæller ikke selv op: Returevents refererer til den revision, afgørelsen gælder. (To tællere i hver sin database virker kun, så længe siderne skiftes til at handle. Ved fx withdraw kan begge tælle op fra samme tal.)
 5. **Én endelig afgørelse pr. revision.** QC sender præcis én afgørelse pr. indsendelse og kan ikke fortryde den. Er creatoren uenig, indsendes releasen igen (ny revision). Når releasen er godkendt, er en ændring et *takedown*, som er uden for scope.
@@ -18,7 +18,7 @@ Begrundelserne står i ADR'erne: [0001](adr/0001-events-er-faktum-ikke-kommandoe
 
 | Felt | Type | Formål |
 |---|---|---|
-| `EventId` | Guid | Entydigt pr. event. Er outbox-rækkens id og sendes som `MessageId` i RabbitMQ. Til logning, tracing og idempotens hos QC. |
+| `EventId` | Guid | Entydigt pr. event. Er outbox-rækkens id og sendes som `MessageId` i RabbitMQ. Til logning og tracing. QC genkender dubletter på `ReleaseId` + `Revision`, ikke på `EventId` (se Regler for QC). |
 | `ReleaseId` | Guid | Nøglen hos modtageren. Ikke EAN, da EAN kan mangle eller blive rettet. |
 | `Revision` | int | MusicCatalogs indsendelsestæller for releasen (princip 4). |
 | `OccurredAtUtc` | DateTime | Hvornår det skete. Til audit og visning, **ikke** til rækkefølge (clock skew). |
@@ -55,8 +55,9 @@ Afgørelsen går gennem aggregatet: `Release.ApplyQcDecision(revision, afgørels
 |---|---|---|
 | Accepteret | Afgørelsen er brugt. | gem → ack |
 | Afvist af aggregatet | Dublet (status er allerede afgjort) eller afgørelse på en ældre revision. | ack og log. **Ikke** requeue, ellers kører beskeden i ring. |
-| `DbUpdateConcurrencyException` | En anden replika skrev imellem. | hent igen og prøv én gang til. |
-| Fejl (ugyldig payload, DB nede) | – | nack → begrænset retry → dead-letter-kø. |
+| `DbUpdateConcurrencyException` | En anden replika skrev imellem. | nack med requeue straks. Ved genleveringen hentes releasen igen, og aggregatet afgør (ADR 0004). |
+| Ugyldig payload eller ukendt routing key | Fejlen er i beskeden. | nack uden requeue → dead-letter-kø. |
+| Forbigående fejl (fx DB nede) | – | vent 5 s, nack med requeue. Ingen øvre grænse (ADR 0004, *Retry*). |
 
 Hvorfor concurrency token: Med flere forbruger-replikaer kan "hent, kald metode, gem" give *lost update*. `Release` har Postgres' `xmin` som concurrency token, så EF Core kun gemmer, hvis rækken er uændret siden læsningen (optimistic concurrency, se ADR 0004).
 
@@ -66,7 +67,7 @@ Hvorfor ingen ProcessedEvents-tabel her: Status + revision afgør entydigt, om a
 
 1. Er `Revision` ≤ den senest gemte for `ReleaseId` → ack og gør intet (dublet eller forældet).
 2. Ellers: opdatér dokumentet → ack bagefter.
-3. Kan beskeden ikke behandles → begrænset retry → dead-letter-kø.
+3. Forbigående fejl (fx databasen nede) → requeue, ingen øvre grænse. Ugyldig besked → dead-letter-kø.
 
 ## Eksempel
 

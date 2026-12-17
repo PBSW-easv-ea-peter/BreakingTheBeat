@@ -11,7 +11,7 @@ Alternativer (Newman kap. 4, "What's in an Event?", s. 111–114):
 - **Hybrid:** Eventet bærer præcis det, oversigten skal bruge.
 
 ## Beslutning
-`ReleaseSubmitted` bærer `ReleaseId`, `Title`, `Artist`, `Type`, `EAN` og `ReleaseVersion`. Reviewet bruger snapshot-logikken, ikke eventets felter.
+`ReleaseSubmitted` bærer `ReleaseId`, `Title`, `Version` og `EAN` (og `Revision`, ADR 0003). `Artist` og `Type` er udskudt: de findes ikke i eventet endnu. Reviewet bruger snapshot-logikken, ikke eventets felter.
 
 ## Konsekvenser
 - ✅ QC kan vise oversigten uden synkrone kald til MusicCatalog, også når kataloget er nede.
