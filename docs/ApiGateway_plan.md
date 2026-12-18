@@ -76,5 +76,5 @@ Uden for scope: RabbitMQ, QoS/circuit breaker, rate limiting, aggregation, Kuber
 - `curl localhost:8081` fejler (quality ikke eksponeret); direkte kald til `gateway` fra host fejler.
 - Kald uden/med ugyldig token → 401 fra gatewayen (ses i api-gateway-log, ikke i service-log).
 - `docker compose stop quality` → katalog virker stadig; `/api/qc/...` giver 502 fra gatewayen (input til synopsens testscenarie).
-- OutboxWorker leverer en release til QC-køen via `quality:8081`.
+- OutboxWorker leverer en release til QC-køen via RabbitMQ, uden om gatewayen (se `docs/api-gateway-tests.md`, test 5).
 - `dotnet build` + `dotnet test` på `apps/BreakingTheBeat.slnx` er grønne.
