@@ -36,7 +36,10 @@ public class DeleteReleaseHandler : IRequestHandler<DeleteReleaseCommand, bool>
                 return false;
             }
 
-            if (release.Status != ReleaseStatus.Draft) //because a draft never left the catalog, we don't need to publish an event about it being deleted
+            // Only a draft that was never submitted is unknown to QC. A draft that QC returned for fixes
+            // has Revision > 0, so QC must hear that it is deleted. Releases from before the Revision
+            // column have Revision 0, so the status check is kept for them.
+            if (release.Status != ReleaseStatus.Draft || release.Revision > 0)
             {
                 var outboxMessage = OutboxMessage.Create(
                     "ReleaseWithdrawnFromQc",

@@ -61,8 +61,8 @@ public class ExceptionHandlingMiddlewareTests
     [Fact]
     public async Task DbUpdateConcurrencyException_gives_409()
     {
-        // xmin-konflikt i en HTTP-handler (ADR 0004) må ikke give 500.
-        var (status, _) = await Invoke(new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("xmin changed"));
+        // An xmin conflict in an HTTP handler (ADR 0004) must not give 500.
+        (int status, _) = await Invoke(new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("xmin changed"));
         Assert.Equal(StatusCodes.Status409Conflict, status);
     }
 

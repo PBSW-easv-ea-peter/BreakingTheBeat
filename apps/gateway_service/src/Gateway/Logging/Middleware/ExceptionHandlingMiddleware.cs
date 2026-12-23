@@ -58,9 +58,9 @@ namespace Gateway.Logging.Middleware
             ArgumentException => (StatusCodes.Status400BadRequest, ex.Message),
             KeyNotFoundException => (StatusCodes.Status404NotFound, ex.Message),
             InvalidOperationException => (StatusCodes.Status409Conflict, ex.Message),
-            // xmin-konflikt: en anden har gemt releasen imellem (ADR 0004).
+            // Concurrency token conflict (xmin on Release): someone else saved in between (ADR 0004).
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict,
-                "The release was changed by someone else. Reload and try again."),
+                "The data was changed by someone else. Reload and try again."),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
         };
     }

@@ -33,7 +33,7 @@ public class ReleaseQcDecisionTests
 
     [Theory]
     [InlineData(QcDecision.Approved, ReleaseStatus.Approved)]
-    [InlineData(QcDecision.ReturnedForFixes, ReleaseStatus.Rejected)]
+    [InlineData(QcDecision.ReturnedForFixes, ReleaseStatus.Draft)]
     public void ApplyQcDecision_CurrentRevision_SetsStatus(QcDecision decision, ReleaseStatus expected)
     {
         var release = SubmittedRelease();
@@ -54,7 +54,7 @@ public class ReleaseQcDecisionTests
         var applied = release.ApplyQcDecision(1, QcDecision.Approved);
 
         Assert.False(applied);
-        Assert.Equal(ReleaseStatus.Rejected, release.Status);
+        Assert.Equal(ReleaseStatus.Draft, release.Status);
     }
 
     [Fact]

@@ -36,7 +36,7 @@ namespace MusicCatalogContext.Features.MusicRelease.Update
                     return false;
                 }
 
-                // Låst fra indsendelse: QC skal afgøre præcis det indhold, der blev sendt (ADR 0004).
+                // Locked from submission: QC must decide on exactly the content that was submitted (ADR 0004).
                 if (release.Status is ReleaseStatus.ReadyForQc or ReleaseStatus.InQc or ReleaseStatus.Approved)
                 {
                     throw new InvalidOperationException("Release can no longer be updated because it has been submitted to QC.");
