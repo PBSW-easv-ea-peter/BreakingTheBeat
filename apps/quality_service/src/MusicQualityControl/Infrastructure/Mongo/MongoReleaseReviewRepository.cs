@@ -101,17 +101,44 @@ public class MongoReleaseReviewRepository : IReleaseReviewRepository
 
         var options = new UpdateOptions
         {
-            ArrayFilters = [new BsonDocumentArrayFilterDefinition<BsonDocument>(new BsonDocument("p.reviewedAt", BsonNull.Value))]
+            ArrayFilters = [new BsonDocumentArrayFilterDefinition<BsonDocument>(PendingEntry)]
         };
 
         var result = await _releases.UpdateOneAsync(filter, Update.Combine(updates), options, cancellationToken);
         return result.ModifiedCount == 1;
     }
 
-    public async Task<bool> DeleteAsync(Guid releaseId, CancellationToken cancellationToken)
+    // An entry waiting for review: not reviewed and not closed by a withdrawal. null also matches a missing field.
+    private static readonly BsonDocument PendingEntry = new()
     {
-        var result = await _releases.DeleteOneAsync(Filter.Eq(r => r.Id, releaseId), cancellationToken);
-        return result.DeletedCount == 1;
+        { "p.reviewedAt", BsonNull.Value },
+        { "p.withdrawnAt", BsonNull.Value }
+    };
+
+    public async Task<bool> WithdrawAsync(Guid releaseId, DateTime withdrawnAt, CancellationToken cancellationToken)
+    {
+        // Pending return events stay in the outbox: MusicCatalog acks and ignores a decision for a
+        // release that no longer waits for QC (ADR 0004).
+        FilterDefinition<ReleaseReview> filter = Filter.Eq(r => r.Id, releaseId)
+            & Filter.Ne(r => r.Status, ReleaseReviewStatus.Withdrawn);
+        List<UpdateDefinition<ReleaseReview>> updates =
+        [
+            Update.Set(r => r.Status, ReleaseReviewStatus.Withdrawn),
+            Update.Set(r => r.WithdrawnAt, withdrawnAt)
+        ];
+
+        // Close the entries that were still pending, so a resubmission gets new ones (decision 3).
+        // Every document has all ReleaseProperties.All (NewReview), so the array paths exist.
+        foreach (string property in ReleaseProperties.All)
+            updates.Add(Update.Set($"properties.{property}.$[p].withdrawnAt", withdrawnAt));
+
+        UpdateOptions options = new()
+        {
+            ArrayFilters = [new BsonDocumentArrayFilterDefinition<BsonDocument>(PendingEntry)]
+        };
+
+        UpdateResult result = await _releases.UpdateOneAsync(filter, Update.Combine(updates), options, cancellationToken);
+        return result.ModifiedCount == 1;
     }
 
     public async Task<List<ReleaseReview>> GetWithPendingOutboxAsync(int limit, CancellationToken cancellationToken)

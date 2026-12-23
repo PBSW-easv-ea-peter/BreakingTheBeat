@@ -22,6 +22,7 @@ public static class ReleaseReviewRules
     //   same      + approved -> nothing, stays approved
     //   same      + rejected -> new pending entry (not fixed, must be reviewed again)
     //   same      + pending  -> nothing (duplicate)
+    //   any       + withdrawn (closed without review) -> new pending entry
     public static Dictionary<string, PropertyEntry> EntriesToPush(ReleaseReview existing, IReadOnlyDictionary<string, string?> incoming, int revision)
     {
         var result = new Dictionary<string, PropertyEntry>();
@@ -33,6 +34,7 @@ public static class ReleaseReviewRules
             bool push = latest switch
             {
                 null => true,
+                { WithdrawnAt: not null } => true,
                 { ReviewedAt: null } => false,
                 _ when latest.Content != content => true,
                 { Approved: true } => false,
@@ -73,7 +75,7 @@ public static class ReleaseReviewRules
                 $"Revision {revision} has already been decided ({review.Status}).");
 
         var pending = review.Properties
-            .Where(p => p.Value.LastOrDefault() is { ReviewedAt: null })
+            .Where(p => p.Value.LastOrDefault() is { ReviewedAt: null, WithdrawnAt: null })
             .Select(p => p.Key)
             .ToHashSet();
 

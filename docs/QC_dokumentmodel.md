@@ -84,6 +84,8 @@ Et tracks godkendelse ligger i track-dokumentet og gælder for **(TrackId, Revis
 
 **Fan-out:** Et track reviewes kun på den release, det blev oprettet på. Genbrugte tracks er altid godkendte, så et review rammer præcis én release.
 
+**Tilbagetrækning:** Når MusicCatalog trækker en release tilbage eller sletter den, sættes `status: "Withdrawn"` og `withdrawnAt`. Dokumentet slettes ikke, så historikken bevares (poster må kun tilføjes, #10), fx til statistik over hyppige fejl. Poster, der stadig ventede, får `withdrawnAt` og er lukket uden afgørelse. En ny indsendelse giver derfor nye ventende poster, også hvis indholdet er det samme.
+
 ### 3. Hver property er sin egen historik
 Hver property er en liste af poster. En post er ét indhold, som det kom fra MusicCatalog, og QC's afgørelse om det:
 

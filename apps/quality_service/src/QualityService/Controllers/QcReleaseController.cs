@@ -24,7 +24,7 @@ public class QcReleaseController : ControllerBase
         _mediator = mediator;
     }
 
-    // A1. ?status=AwaitingQc|ReadyForRecheck|ReturnedForFixes|Approved, none = all.
+    // A1. ?status=AwaitingQc|ReadyForRecheck|ReturnedForFixes|Approved|Withdrawn, none = all.
     [HttpGet]
     public async Task<IActionResult> GetQcQueue([FromQuery] ReleaseReviewStatus? status, CancellationToken cancellationToken)
     {

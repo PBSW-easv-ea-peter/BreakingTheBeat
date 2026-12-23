@@ -3,7 +3,8 @@ using MusicQualityControl.Features.Reviews;
 
 namespace MusicQualityControl.Features.DeleteReleaseFromQc;
 
-// Keeps today's behaviour (remove from the queue). WithdrawRequested -> QC decides (#10) is not built yet.
+// Takes the release out of the queue but keeps the review history (#37, point 4).
+// WithdrawRequested -> QC decides (#10) is not built yet.
 public class WithdrawReleaseFromQcHandler : IRequestHandler<WithdrawReleaseFromQcCommand, bool>
 {
     private readonly IReleaseReviewRepository _repository;
@@ -15,6 +16,6 @@ public class WithdrawReleaseFromQcHandler : IRequestHandler<WithdrawReleaseFromQ
 
     public async Task<bool> Handle(WithdrawReleaseFromQcCommand request, CancellationToken cancellationToken)
     {
-        return await _repository.DeleteAsync(request.ReleaseId, cancellationToken);
+        return await _repository.WithdrawAsync(request.ReleaseId, DateTime.UtcNow, cancellationToken);
     }
 }

@@ -21,7 +21,8 @@ public interface IReleaseReviewRepository
     Task<bool> ApplyReviewAsync(Guid releaseId, int revision, IReadOnlyDictionary<string, PropertyDecision> decisions,
         ReviewOutcome outcome, DateTime reviewedAt, CancellationToken cancellationToken);
 
-    Task<bool> DeleteAsync(Guid releaseId, CancellationToken cancellationToken);
+    // Marks the release as withdrawn and keeps its history. False if it is unknown or already withdrawn.
+    Task<bool> WithdrawAsync(Guid releaseId, DateTime withdrawnAt, CancellationToken cancellationToken);
 
     Task<List<ReleaseReview>> GetWithPendingOutboxAsync(int limit, CancellationToken cancellationToken);
 

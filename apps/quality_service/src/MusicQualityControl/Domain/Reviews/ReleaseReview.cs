@@ -15,6 +15,10 @@ public class ReleaseReview
     public ReleaseReviewStatus Status { get; set; }
     public LatestNote? LatestNote { get; set; }
 
+    // Set when MusicCatalog withdraws or deletes the release. The document is kept, so the review
+    // history is never deleted (entries are append-only, #10).
+    public DateTime? WithdrawnAt { get; set; }
+
     // Each property is its own history: content from MusicCatalog + QC's decision on it (decision 3).
     public Dictionary<string, List<PropertyEntry>> Properties { get; set; } = new();
 
@@ -27,7 +31,10 @@ public enum ReleaseReviewStatus
     AwaitingQc,
     ReadyForRecheck,
     ReturnedForFixes,
-    Approved
+    Approved,
+
+    // Withdrawn or deleted in MusicCatalog. A new submission brings it back to the queue.
+    Withdrawn
 }
 
 public class PropertyEntry
@@ -39,6 +46,10 @@ public class PropertyEntry
     public DateTime? ReviewedAt { get; set; }
     public bool? Approved { get; set; }
     public string? Comment { get; set; }
+
+    // Set on an entry that was still pending when the release was withdrawn. It was never reviewed
+    // and is closed for good: a new submission gets a new pending entry.
+    public DateTime? WithdrawnAt { get; set; }
 }
 
 public class LatestNote
