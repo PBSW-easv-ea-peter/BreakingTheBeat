@@ -207,7 +207,8 @@ namespace MusicCatalogContext.Domain.Entities
             Status = decision switch
             {
                 QcDecision.Approved => ReleaseStatus.Approved,
-                QcDecision.ReturnedForFixes => ReleaseStatus.Rejected,
+                // Returned for fixes = a draft again: the creator edits and resubmits (new revision).
+                QcDecision.ReturnedForFixes => ReleaseStatus.Draft,
                 _ => throw new ArgumentOutOfRangeException(nameof(decision), decision, "Unknown QC decision")
             };
 

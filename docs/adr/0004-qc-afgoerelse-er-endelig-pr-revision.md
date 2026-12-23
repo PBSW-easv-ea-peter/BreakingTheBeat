@@ -13,6 +13,8 @@ Alternativer:
 ## Beslutning
 QC's afgørelse er endelig for den indsendelse, den gælder. Er creatoren uenig, indsendes releasen igen med en ny revision. En godkendt release ændres kun via *takedown*, som er uden for scope. Fejlklik forebygges i brugerfladen (bekræftelse).
 
+Returneret til rettelser sætter releasen tilbage til `Draft`: creatoren retter og indsender igen, hvilket giver en ny revision. En kladde, der har været indsendt (`Revision > 0`), sender stadig et event til QC, hvis den slettes.
+
 MusicCatalog bruger afgørelsen gennem aggregatet: `Release.ApplyQcDecision(revision, afgørelse)` accepterer kun, hvis releasen venter på QC (`ReadyForQc`/`InQc`) og `revision` er den aktuelle. Ellers er det en dublet eller en ældre revision → ack og log, ikke requeue.
 
 ### Samtidighed: optimistic concurrency
