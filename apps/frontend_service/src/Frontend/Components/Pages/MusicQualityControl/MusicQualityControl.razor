@@ -57,6 +57,11 @@
         </MudItem>
     </MudGrid>
 
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <MudAlert Severity="Severity.Error">@_errorMessage</MudAlert>
+    }
+
     <MudTabs Elevation="2" Rounded="true" PanelClass="pa-4">
 
         <MudTabPanel Text="Awaiting QC">
@@ -76,33 +81,46 @@
 </MudStack>
 
 @code {
-    private int _pendingCount => _awaitingQc.Count;
+    // Statuses from QualityService (docs/QC_dokumentmodel.md). One call, grouped client-side.
+    private const string AwaitingQc = "AwaitingQc";
+    private const string ReadyForRecheck = "ReadyForRecheck";
+    private const string ReturnedForFixes = "ReturnedForFixes";
+
+    private int _pendingCount => _awaitingQc.Count + _readyForRecheck.Count;
 
     private List<QcReleaseDto> _awaitingQc = [];
+    private List<QcReleaseDto> _readyForRecheck = [];
+    private List<QcReleaseDto> _returnedForFixes = [];
     private bool _loading = true;
+    private string? _errorMessage;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var items = await Http.GetFromJsonAsync<List<ReleaseQcQueueItemResponse>>(
-                "api/qc/releases")
-                ?? [];
+            var items = await Http.GetFromJsonAsync<List<ReleaseQcQueueItemResponse>>("api/qc/releases") ?? [];
 
-            _awaitingQc = items.Select(x => new QcReleaseDto(
-                     x.ReleaseId,
-                     x.Title,
-                     "Unknown artist",
-                     "Release",
-                     x.EAN ?? "-",
-                     "Awaiting QC",
-                     x.ReceivedAtUtc,
-                     null
-                 )).ToList();
+            List<QcReleaseDto> ByStatus(string status) => items
+                .Where(x => x.Status == status)
+                .Select(x => new QcReleaseDto(
+                    x.ReleaseId,
+                    x.Title,
+                    // Artist and type are not in the ReleaseSubmitted event yet (synopse-scope, decision 7).
+                    "-",
+                    "-",
+                    x.EAN ?? "-",
+                    DisplayStatus(x.Status),
+                    x.ReceivedAtUtc,
+                    x.LatestNote))
+                .ToList();
+
+            _awaitingQc = ByStatus(AwaitingQc);
+            _readyForRecheck = ByStatus(ReadyForRecheck);
+            _returnedForFixes = ByStatus(ReturnedForFixes);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // TODO: Error handling
+            _errorMessage = $"Could not load the QC queue: {ex.Message}";
         }
         finally
         {
@@ -110,24 +128,22 @@
         }
     }
 
-    private readonly List<QcReleaseDto> _readyForRecheck =
-[
-    new(Guid.NewGuid(), "Afterglow", "Mira Sound", "Single", "4234567890123", "Ready for re-check", DateTime.Today.AddDays(-4), "Cover image updated and explicit flag corrected."),
-    new(Guid.NewGuid(), "Static Heart", "Low City", "Album", "5234567890123", "Ready for re-check", DateTime.Today.AddDays(-6), "Track metadata corrected.")
-];
-
-    private readonly List<QcReleaseDto> _returnedForFixes =
-    [
-        new(Guid.NewGuid(), "Golden Room", "Noah Reed", "EP", "6234567890123", "Returned for fixes", DateTime.Today.AddDays(-8), "EAN mismatch and missing contributor roles."),
-    new(Guid.NewGuid(), "Late Night Drive", "Ava North", "Single", "7234567890123", "Returned for fixes", DateTime.Today.AddDays(-10), "Artwork resolution too low.")
-    ];
+    private static string DisplayStatus(string status) => status switch
+    {
+        AwaitingQc => "Awaiting QC",
+        ReadyForRecheck => "Ready for re-check",
+        ReturnedForFixes => "Returned for fixes",
+        _ => status
+    };
 
     public record ReleaseQcQueueItemResponse(
-    Guid Id,
-    Guid ReleaseId,
-    string Title,
-    string? Version,
-    string? EAN,
-    DateTime ReceivedAtUtc
-);
+        Guid Id,
+        Guid ReleaseId,
+        string Title,
+        string? Version,
+        string? EAN,
+        DateTime ReceivedAtUtc,
+        string Status,
+        int Revision,
+        string? LatestNote);
 }

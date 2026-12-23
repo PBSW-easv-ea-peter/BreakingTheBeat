@@ -57,13 +57,9 @@
                             Withdraw from QC
                         </MudButton>
 
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Default"
-                                   StartIcon="@Icons.Material.Filled.Save"
-                                   OnClick="SubmitToQc"
-                                   Disabled="@(_isSaving || _isLoadingLookups || _model.Status != Models.ReleaseStatusDto.ReadyForQc)">
-                            @(_isSaving ? "Updating..." : "Update")
-                        </MudButton>
+                        <MudText Typo="Typo.body2" Class="align-self-center">
+                            Submitted releases are locked. Withdraw from QC to edit.
+                        </MudText>
                     }
                     else if (_model.Status == Models.ReleaseStatusDto.InQc)
                     {

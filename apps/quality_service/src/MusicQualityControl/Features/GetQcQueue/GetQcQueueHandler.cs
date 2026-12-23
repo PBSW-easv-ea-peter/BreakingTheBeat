@@ -1,21 +1,20 @@
-﻿using MediatR;
-using MusicQualityControl.Domain.ReadModels;
-using MusicQualityControl.Features;
+using MediatR;
+using MusicQualityControl.Domain.Reviews;
+using MusicQualityControl.Features.Reviews;
 
 namespace MusicQualityControl.Features.GetQcQueue;
 
-public class GetQcQueueHandler : IRequestHandler<GetQcQueueQuery, List<ReleaseQcQueueItem>>
+public class GetQcQueueHandler : IRequestHandler<GetQcQueueQuery, List<ReleaseReview>>
 {
-    private readonly IReleaseQcQueueItemRepository _repository;
+    private readonly IReleaseReviewRepository _repository;
 
-    public GetQcQueueHandler(IReleaseQcQueueItemRepository repository)
+    public GetQcQueueHandler(IReleaseReviewRepository repository)
     {
         _repository = repository;
     }
 
-    public async Task<List<ReleaseQcQueueItem>> Handle(GetQcQueueQuery request, CancellationToken cancellationToken)
+    public async Task<List<ReleaseReview>> Handle(GetQcQueueQuery request, CancellationToken cancellationToken)
     {
-        return await _repository.GetAllAsync();
-
+        return await _repository.GetQueueAsync(request.Status, cancellationToken);
     }
 }

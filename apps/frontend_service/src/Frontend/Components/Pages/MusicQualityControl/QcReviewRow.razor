@@ -1,21 +1,42 @@
-﻿@using MudBlazor
+@using MudBlazor
 
-<MudPaper Class="pa-3 mb-2" Outlined="true">
+<MudPaper Class="pa-3 mb-2" Outlined="true" Style="@(Changed ? "border-left: 4px solid var(--mud-palette-warning);" : null)">
     <MudStack Spacing="2">
         <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
             <div>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">@Label</MudText>
+                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Label</MudText>
+                    @if (Changed)
+                    {
+                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">Changed</MudChip>
+                    }
+                </MudStack>
                 <MudText Typo="Typo.body1">@Value</MudText>
+                @if (PreviousValue is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">Was: @PreviousValue</MudText>
+                }
+                @if (!string.IsNullOrWhiteSpace(LastComment))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block">Last QC comment: @LastComment</MudText>
+                }
             </div>
 
-            <MudCheckBox T="bool"
-                         Value="IsApproved"
-                         ValueChanged="IsApprovedChanged"
-                         Color="Color.Success"
-                         Label="Approved" />
+            @if (Locked)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">@LockedText</MudChip>
+            }
+            else
+            {
+                <MudCheckBox T="bool"
+                             Value="IsApproved"
+                             ValueChanged="IsApprovedChanged"
+                             Color="Color.Success"
+                             Label="Approved" />
+            }
         </MudStack>
 
-        @if (!IsApproved)
+        @if (!Locked && !IsApproved)
         {
             <MudTextField T="string"
                           Value="Comment"
@@ -36,4 +57,13 @@
 
     [Parameter] public string? Comment { get; set; }
     [Parameter] public EventCallback<string?> CommentChanged { get; set; }
+
+    // Set from the QC document: changed since the last review, and what it was then.
+    [Parameter] public bool Changed { get; set; }
+    [Parameter] public string? PreviousValue { get; set; }
+    [Parameter] public string? LastComment { get; set; }
+
+    // Already approved in an earlier revision and unchanged: nothing to review.
+    [Parameter] public bool Locked { get; set; }
+    [Parameter] public string LockedText { get; set; } = "Approved earlier";
 }

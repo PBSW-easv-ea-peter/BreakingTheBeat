@@ -27,6 +27,10 @@ public static class MessagingSetup
         services.AddScoped<IIntegrationEventHandler<ReleaseWithdrawnFromQcEvent>, ReleaseWithdrawnFromQcHandler>();
         services.AddHostedService<MusicCatalogEventConsumer>();
 
+        // Return events to MusicCatalog from the outbox in the release documents.
+        services.AddSingleton<RabbitMqMessaging.Connections.SharedConnection>();
+        services.AddHostedService<QcOutboxPublisher>();
+
         return services;
     }
 }

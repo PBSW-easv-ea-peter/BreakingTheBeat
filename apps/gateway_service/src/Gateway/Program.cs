@@ -4,6 +4,7 @@ using FluentValidation;
 using Gateway.Infrastructure.Auth;
 using Gateway.Logging.Behaviors;
 using Gateway.Logging.Middleware;
+using Gateway.Setup;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -244,6 +245,9 @@ namespace Gateway
 
             // 9. Swagger/OpenAPI
             builder.Services.AddOpenApi();
+
+            // 10. RabbitMQ: consumer of QC's return events (#20)
+            builder.Services.AddQualityControlEventConsumer(builder.Configuration);
 
             var app = builder.Build();
 
