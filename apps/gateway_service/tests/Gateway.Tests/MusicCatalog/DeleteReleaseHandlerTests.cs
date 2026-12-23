@@ -29,7 +29,7 @@ public class DeleteReleaseHandlerTests
         _releaseRepository.GetByIdAsync(release.Id).Returns(release);
         _releaseRepository.DeleteAsync(release.Id).Returns(true);
 
-        var handler = new DeleteReleaseHandler(_releaseRepository, _outboxRepository, _unitOfWork);
+        DeleteReleaseHandler handler = new(_releaseRepository, _outboxRepository, _unitOfWork);
         Assert.True(await handler.Handle(new DeleteReleaseCommand(release.Id), CancellationToken.None));
     }
 
@@ -44,10 +44,23 @@ public class DeleteReleaseHandlerTests
     [Fact]
     public async Task DraftReturnedForFixes_EmitsOutboxMessage()
     {
-        var release = NewDraft();
+        ReleaseEntity release = NewDraft();
         release.SubmitToQc();
         release.ApplyQcDecision(release.Revision, QcDecision.ReturnedForFixes);
         Assert.Equal(ReleaseStatus.Draft, release.Status);
+
+        await Delete(release);
+
+        await _outboxRepository.Received(1).AddAsync(Arg.Is<OutboxMessage>(m => m.Type == "ReleaseWithdrawnFromQc"));
+    }
+
+    [Fact]
+    public async Task ReleaseFromBeforeRevisionColumn_EmitsOutboxMessage()
+    {
+        // Seeded and older releases have Revision 0 even when QC knows them.
+        ReleaseEntity release = NewDraft();
+        release.Status = ReleaseStatus.Approved;
+        Assert.Equal(0, release.Revision);
 
         await Delete(release);
 
