@@ -10,6 +10,11 @@ public static class QualityControlQueueTopology
     public const string Name = "gateway.quality-control";
     public const string DeadLetterName = Name + ".dlq";
 
+    // Quorum queue: after the first delivery plus DeliveryLimit redeliveries (nack with requeue),
+    // RabbitMQ dead-letters the message to the DLQ with reason "delivery_limit" (#40).
+    public const string QueueType = "quorum";
+    public const int DeliveryLimit = 5;
+
     private static readonly string[] BoundRoutingKeys =
     [
         QualityControlRoutingKeys.ReleaseApproved,
@@ -28,7 +33,9 @@ public static class QualityControlQueueTopology
         Dictionary<string, object?> queueArguments = new()
         {
             ["x-dead-letter-exchange"] = string.Empty,
-            ["x-dead-letter-routing-key"] = DeadLetterName
+            ["x-dead-letter-routing-key"] = DeadLetterName,
+            ["x-queue-type"] = QueueType,
+            ["x-delivery-limit"] = DeliveryLimit
         };
 
         await channel.QueueDeclareAsync(

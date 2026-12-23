@@ -9,6 +9,11 @@ public static class MusicCatalogQueueTopology
     public const string Name = "quality-service.music-catalog";
     public const string DeadLetterName = Name + ".dlq";
 
+    // Quorum queue: after the first delivery plus DeliveryLimit redeliveries (nack with requeue),
+    // RabbitMQ dead-letters the message to the DLQ with reason "delivery_limit" (#40).
+    public const string QueueType = "quorum";
+    public const int DeliveryLimit = 5;
+
     private static readonly string[] BoundRoutingKeys =
     [
         MusicCatalogRoutingKeys.ReleaseSubmittedToQc,
@@ -28,7 +33,9 @@ public static class MusicCatalogQueueTopology
         Dictionary<string, object?> queueArguments = new()
         {
             ["x-dead-letter-exchange"] = string.Empty,
-            ["x-dead-letter-routing-key"] = DeadLetterName
+            ["x-dead-letter-routing-key"] = DeadLetterName,
+            ["x-queue-type"] = QueueType,
+            ["x-delivery-limit"] = DeliveryLimit
         };
         
         // Music catalog queue

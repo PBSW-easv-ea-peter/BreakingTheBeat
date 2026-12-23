@@ -41,7 +41,7 @@ Kø `quality-service.music-catalog` (durable) med dead-letter-kø `quality-servi
 | Indsendelse af en release, QC allerede har | Gør intet, ack (tjekker kun `ReleaseId`). En genindsendelse kan derfor ikke skelnes fra en dublet. | Ignoreres, hvis `Revision` ≤ den gemte. Højere `Revision` = genindsendelse. |
 | Tilbagetrækning | Slet releasen i QC og ack. Findes den ikke, ack'es den også. | Som master. |
 | Ukendt routing key, ugyldig JSON eller `null` | nack uden requeue → DLQ. | Som master. |
-| Anden fejl (fx databasen nede) | Vent 5 s, nack med requeue, uden øvre grænse. | Som master. |
+| Anden fejl (fx databasen nede) | Vent 5 s, nack med requeue. Efter 5 genleveringer → DLQ (quorum queue, `x-delivery-limit`, #40). | Som master. |
 
 ## Returevents fra QC (PR #37 sender, PR #35 modtager)
 
@@ -67,7 +67,7 @@ Kø `gateway.quality-control` (durable) med dead-letter-kø `gateway.quality-con
 | Ukendt release | ack + log |
 | Ukendt routing key eller ugyldig payload | nack uden requeue → DLQ |
 | `DbUpdateConcurrencyException` (xmin) | nack med requeue straks. Ved genleveringen hentes releasen igen, og aggregatet afgør. |
-| Anden fejl (fx databasen nede) | vent 5 s, nack med requeue, uden øvre grænse |
+| Anden fejl (fx databasen nede) | vent 5 s, nack med requeue. Efter 5 genleveringer → DLQ (#40) |
 
 Detaljerne står i ADR 0004 (*Retry*).
 
@@ -89,4 +89,4 @@ Detaljerne står i ADR 0004 (*Retry*).
 - **Artist og type i payloaden** (ADR 0002).
 - **Sekvensnummer pr. release** til rækkefølge. `Revision` stiger kun ved indsendelse, og tilbagetrækningen har ingen revision. Et sent withdraw kan derfor ikke genkendes som forældet (ADR 0003, konsekvenser).
 - **`WithdrawRequested` → QC afgør** (gruppen 11/12). I dag sletter QC bare releasen.
-- **Øvre grænse for retries** og **trace-propagering** (`traceparent`) gennem outboxen.
+- **Trace-propagering** (`traceparent`) gennem outboxen.
