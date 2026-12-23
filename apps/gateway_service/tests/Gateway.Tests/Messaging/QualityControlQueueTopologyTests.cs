@@ -8,8 +8,8 @@ public class QualityControlQueueTopologyTests
 {
     private static async Task<Dictionary<string, IDictionary<string, object?>?>> DeclaredQueues()
     {
-        var declared = new Dictionary<string, IDictionary<string, object?>?>();
-        var channel = Substitute.For<IChannel>();
+        Dictionary<string, IDictionary<string, object?>?> declared = new();
+        IChannel channel = Substitute.For<IChannel>();
         channel
             .QueueDeclareAsync(
                 Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<bool>(),
@@ -28,7 +28,7 @@ public class QualityControlQueueTopologyTests
     public async Task MainQueue_IsQuorumQueue_WithDeliveryLimit()
     {
         // #40: a message that keeps failing is dead-lettered instead of being requeued forever.
-        var args = (await DeclaredQueues())[QualityControlQueueTopology.Name]!;
+        IDictionary<string, object?> args = (await DeclaredQueues())[QualityControlQueueTopology.Name]!;
 
         Assert.Equal("quorum", args["x-queue-type"]);
         Assert.Equal(5, args["x-delivery-limit"]);
@@ -37,7 +37,7 @@ public class QualityControlQueueTopologyTests
     [Fact]
     public async Task MainQueue_DeadLettersToOwnDlq()
     {
-        var args = (await DeclaredQueues())[QualityControlQueueTopology.Name]!;
+        IDictionary<string, object?> args = (await DeclaredQueues())[QualityControlQueueTopology.Name]!;
 
         Assert.Equal(string.Empty, args["x-dead-letter-exchange"]);
         Assert.Equal(QualityControlQueueTopology.DeadLetterName, args["x-dead-letter-routing-key"]);
