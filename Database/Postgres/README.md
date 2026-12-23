@@ -58,12 +58,10 @@ dotnet user-secrets set "ConnectionStrings:PodcastCatalogDb"      "Host=localhos
 dotnet user-secrets set "ConnectionStrings:UserManagementDb"      "Host=localhost;Port=5432;Database=UserManagement;Username=app_gateway;Password=<APP_DB_PASSWORD>"
 dotnet user-secrets set "ConnectionStrings:MusicQualityControlDb" "Host=localhost;Port=5432;Database=MusicQualityControl;Username=app_gateway;Password=<APP_DB_PASSWORD>"
 dotnet user-secrets set "Jwt:Key"        "<mindst 32 tilfældige tegn>"
-dotnet user-secrets set "WorkerAuth:Key" "<delt nøgle med OutboxWorker>"
 
 # OutboxWorker: app_outbox_worker
 cd ../../../outbox_worker_service/src/OutboxWorker
 dotnet user-secrets set "ConnectionStrings:MusicCatalogDb" "Host=localhost;Port=5432;Database=MusicCatalog;Username=app_outbox_worker;Password=<APP_DB_PASSWORD>"
-dotnet user-secrets set "WorkerAuth:Key" "<samme nøgle som i Gateway>"
 ```
 
 ## Roller

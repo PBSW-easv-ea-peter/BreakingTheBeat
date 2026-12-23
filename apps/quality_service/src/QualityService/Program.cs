@@ -61,6 +61,9 @@ namespace QualityService
                 options.AddInterceptors(interceptor);
             });
 
+            // MongoDB: review data and audit log
+            builder.Services.AddMongo(builder.Configuration);
+
             // Authentication: validates JWTs issued by the Gateway
             builder.Services.AddAuthentication("Bearer")
                 .AddJwtBearer("Bearer", options =>
@@ -128,6 +131,8 @@ namespace QualityService
                     "MusicQualityControl connection loaded: {ConnectionString}",
                     SanitizeConnectionString(musicQualityControlConnectionString));
             }
+
+            await app.CheckMongoConnectionAsync();
 
             try
             {
