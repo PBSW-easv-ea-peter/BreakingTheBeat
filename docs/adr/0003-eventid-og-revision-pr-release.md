@@ -26,4 +26,5 @@ Hvert event bærer:
 - ✅ Genindsendelse kan skelnes fra dublet, uden at kataloget ved noget om QC.
 - ✅ Én tæller med én ejer. To tællere i hver sin database ville kun holde, så længe siderne skiftes til at handle.
 - ⚠️ MusicCatalog skal have en `Revision`-kolonne pr. release (migration).
+- ⚠️ `Revision` stiger kun ved indsendelse, og `ReleaseWithdrawn` bærer ingen revision. Et withdraw, der sættes i kø igen og ankommer efter en ny indsendelse, kan derfor ikke genkendes som forældet. Det kræver et sekvensnummer pr. release, der stiger ved hvert event (også withdraw), adskilt fra `Revision`.
 - Hvordan returevents behandles, står i [0004](0004-qc-afgoerelse-er-endelig-pr-revision.md).
