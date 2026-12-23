@@ -28,7 +28,7 @@ Exchange `btb.music-catalog` (topic, durable).
 | Event (klasse) | Routing key | Felter | Hvornår |
 |---|---|---|---|
 | `ReleaseSubmittedToQcEvent` | `music-catalog.release.submitted-to-qc` | `ReleaseId`, `Title`, `Version` (tekst, fx "Radio edit", nullable), `EAN` (nullable). **#37:** + `Revision` (int) | En release oprettes eller opdateres til `ReadyForQc`. Sendes ikke igen, hvis den allerede er `ReadyForQc`. |
-| `ReleaseWithdrawnFromQcEvent` | `music-catalog.release.withdrawn-from-qc` | `ReleaseId` | `POST /api/Release/{id}/withdraw`, når status er `ReadyForQc` eller `InQc` (status → `Draft`), eller når en release, der ikke er `Draft`, slettes. |
+| `ReleaseWithdrawnFromQcEvent` | `music-catalog.release.withdrawn-from-qc` | `ReleaseId` | `POST /api/Release/{id}/withdraw`, når status er `ReadyForQc` eller `InQc` (status → `Draft`), eller når en release slettes, som ikke er `Draft`, eller som har været indsendt (`Revision > 0`, fx en kladde, QC har returneret). |
 
 `ReleaseId` er nøglen hos modtageren. EAN bruges ikke som nøgle, fordi den kan mangle eller være forkert og netop skal kunne rettes i QC.
 
