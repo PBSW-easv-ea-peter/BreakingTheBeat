@@ -95,6 +95,7 @@
                                              PreviousValue="@state.PreviousValue"
                                              LastComment="@state.LastComment"
                                              Locked="@(!state.Pending)"
+                                             LockedText="@LockedText(state.Latest)"
                                              IsApproved="@_decisions[p.Key].Approved"
                                              IsApprovedChanged="@(value => _decisions[p.Key].Approved = value)"
                                              Comment="@_decisions[p.Key].Comment"
@@ -246,7 +247,7 @@
                                             <td>@e.Revision</td>
                                             <td>@e.Property</td>
                                             <td>@(e.Content ?? "-")</td>
-                                            <td>@(e.Approved switch { true => "Approved", false => "Rejected", null => "Pending" })</td>
+                                            <td>@e.Result</td>
                                             <td>@(e.ReviewedAt?.ToLocalTime().ToString("dd-MM-yyyy HH:mm") ?? "-")</td>
                                             <td>@(e.Comment ?? "")</td>
                                         </tr>
@@ -411,28 +412,40 @@
 
     private record PropertyView(PropertyEntryDto? Latest, bool Pending, bool Changed, string? PreviousValue, string? LastComment);
 
-    // Decision 3 in the document model: the latest entry is pending if not reviewed. It is
-    // "changed" if an earlier entry exists with different content.
+    // Decision 3 in the document model: the latest entry is pending if it is neither reviewed nor
+    // withdrawn. It is "changed" if its content differs from the last entry QC reviewed.
     private PropertyView PropertyState(string key)
     {
         if (_qc is null || !_qc.Properties.TryGetValue(key, out var history) || history.Count == 0)
             return new PropertyView(null, false, false, null, null);
 
-        var latest = history[^1];
-        var previous = history.Count > 1 ? history[^2] : null;
-        bool pending = latest.ReviewedAt is null;
+        PropertyEntryDto latest = history[^1];
+        PropertyEntryDto? previous = history.SkipLast(1).LastOrDefault(e => e.ReviewedAt is not null);
+        bool pending = latest is { ReviewedAt: null, WithdrawnAt: null };
         bool changed = pending && previous is not null && previous.Content != latest.Content;
         string? lastComment = pending ? previous?.Comment : latest.Comment;
 
         return new PropertyView(latest, pending, changed, changed ? (previous!.Content ?? "-") : null, lastComment);
     }
 
-    private record AuditEntry(int Revision, string Property, string? Content, bool? Approved, DateTime? ReviewedAt, string? Comment);
+    private static string LockedText(PropertyEntryDto? entry) =>
+        entry?.Approved == true ? "Approved earlier" : ResultText(entry);
+
+    private static string ResultText(PropertyEntryDto? entry) => entry switch
+    {
+        null => "-",
+        { WithdrawnAt: not null } => "Withdrawn",
+        { Approved: true } => "Approved",
+        { Approved: false } => "Rejected",
+        _ => "Pending"
+    };
+
+    private record AuditEntry(int Revision, string Property, string? Content, string Result, DateTime? ReviewedAt, string? Comment);
 
     private List<AuditEntry> AuditLog => _qc is null
         ? []
         : _qc.Properties
-            .SelectMany(p => p.Value.Select(e => new AuditEntry(e.Revision, p.Key, e.Content, e.Approved, e.ReviewedAt, e.Comment)))
+            .SelectMany(p => p.Value.Select(e => new AuditEntry(e.Revision, p.Key, e.Content, ResultText(e), e.ReviewedAt, e.Comment)))
             .OrderByDescending(e => e.Revision)
             .ThenBy(e => e.Property)
             .ToList();
@@ -493,6 +506,7 @@
         public DateTime? ReviewedAt { get; set; }
         public bool? Approved { get; set; }
         public string? Comment { get; set; }
+        public DateTime? WithdrawnAt { get; set; }
     }
 
     public record ErrorResponse(string? Message);
