@@ -43,3 +43,5 @@ Der er **ingen øvre grænse** for retry ved forbigående fejl: beskeden bliver 
 - ✅ Ingen *lost update* mellem forbruger-replikaer.
 - ⚠️ Konflikter og forbigående fejl løses med requeue uden øvre grænse (se *Retry*).
 - ⚠️ QC skal selv sikre, at der kun sendes én afgørelse pr. revision.
+- ⚠️ `xmin` gælder alle skrivninger til `Release`, også HTTP-handlerne (`UpdateReleaseHandler`, `WithdrawReleaseHandler`). En konflikt dér giver `DbUpdateConcurrencyException`, som `ExceptionHandlingMiddleware` mapper til 409 Conflict.
+- ✅ En release kan ikke redigeres fra indsendelse (`ReadyForQc`) til afgørelse, så QC afgør altid præcis det indhold, der hører til revisionen.

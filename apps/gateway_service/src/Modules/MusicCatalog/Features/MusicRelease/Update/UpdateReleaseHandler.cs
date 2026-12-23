@@ -36,9 +36,10 @@ namespace MusicCatalogContext.Features.MusicRelease.Update
                     return false;
                 }
 
-                if (release.Status == ReleaseStatus.InQc || release.Status == ReleaseStatus.Approved) //makes sure the release does not change during or after review is accepted
+                // Låst fra indsendelse: QC skal afgøre præcis det indhold, der blev sendt (ADR 0004).
+                if (release.Status is ReleaseStatus.ReadyForQc or ReleaseStatus.InQc or ReleaseStatus.Approved)
                 {
-                    throw new InvalidOperationException("Release can no longer be updated because review has started.");
+                    throw new InvalidOperationException("Release can no longer be updated because it has been submitted to QC.");
                 }
 
                 release.UpdateDetails(

@@ -89,6 +89,4 @@ Detaljerne står i ADR 0004 (*Retry*).
 - **Artist og type i payloaden** (ADR 0002).
 - **Sekvensnummer pr. release** til rækkefølge. `Revision` stiger kun ved indsendelse, og tilbagetrækningen har ingen revision. Et sent withdraw kan derfor ikke genkendes som forældet (ADR 0003, konsekvenser).
 - **`WithdrawRequested` → QC afgør** (gruppen 11/12). I dag sletter QC bare releasen.
-- **Låsning af redigering i `ReadyForQc`**: `UpdateReleaseHandler` afviser redigering i `InQc` og `Approved`, men ikke i `ReadyForQc`.
-- **xmin i HTTP-handlerne**: en konflikt ved en HTTP-opdatering giver i dag 500, ikke 409.
 - **Øvre grænse for retries** og **trace-propagering** (`traceparent`) gennem outboxen.
