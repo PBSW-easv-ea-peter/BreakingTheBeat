@@ -84,7 +84,7 @@ Et tracks godkendelse ligger i track-dokumentet og gælder for **(TrackId, Revis
 
 **Fan-out:** Et track reviewes kun på den release, det blev oprettet på. Genbrugte tracks er altid godkendte, så et review rammer præcis én release.
 
-**Tilbagetrækning:** Når MusicCatalog trækker en release tilbage eller sletter den, sættes `status: "Withdrawn"` og `withdrawnAt`. Dokumentet slettes ikke, så historikken bevares (poster må kun tilføjes, #10), fx til statistik over hyppige fejl. Poster, der stadig ventede, får `withdrawnAt` og er lukket uden afgørelse. En ny indsendelse giver derfor nye ventende poster, også hvis indholdet er det samme.
+**Tilbagetrækning:** Når MusicCatalog trækker en release tilbage eller sletter den, sættes `status: "Withdrawn"` og `withdrawnAt`. Dokumentet slettes ikke, så historikken bevares (poster må kun tilføjes, #10), fx til statistik over hyppige fejl. Poster, der stadig ventede, får `withdrawnAt` og er lukket uden afgørelse. En ny indsendelse giver derfor nye ventende poster, også hvis indholdet er det samme. Den nulstiller releasens `withdrawnAt`, mens posternes `withdrawnAt` bevares som historik.
 
 ### 3. Hver property er sin egen historik
 Hver property er en liste af poster. En post er ét indhold, som det kom fra MusicCatalog, og QC's afgørelse om det:
@@ -96,6 +96,7 @@ Hver property er en liste af poster. En post er ét indhold, som det kom fra Mus
 | `reviewedAt` | Hvornår den blev reviewet. `null` betyder, at den afventer review |
 | `approved` | `true` for godkendt, `false` for afvist, `null` mens den afventer |
 | `comment` | Påkrævet ved afvisning, valgfri ved godkendelse |
+| `withdrawnAt` | Sættes, hvis releasen blev trukket tilbage, mens posten afventede review. Posten er lukket uden afgørelse |
 
 **Consumeren** sammenligner hver property i eventet med den seneste post:
 

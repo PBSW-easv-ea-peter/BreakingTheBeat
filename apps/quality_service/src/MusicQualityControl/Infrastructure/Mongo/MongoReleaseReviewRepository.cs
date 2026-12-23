@@ -62,7 +62,9 @@ public class MongoReleaseReviewRepository : IReleaseReviewRepository
         {
             Update.Set(r => r.CurrentRevision, revision),
             Update.Set(r => r.Status, status),
-            Update.Set(r => r.SubmittedAt, submittedAt)
+            Update.Set(r => r.SubmittedAt, submittedAt),
+            // Back in the queue. The withdrawn entries keep their own withdrawnAt (append-only, #10).
+            Update.Set(r => r.WithdrawnAt, null)
         };
         foreach (var (property, entry) in entries)
             updates.Add(Update.Push($"properties.{property}", entry));
@@ -99,10 +101,11 @@ public class MongoReleaseReviewRepository : IReleaseReviewRepository
         // Same updateOne as the status: no decision without its return event (decision 5).
         updates.Add(Update.Push(r => r.Outbox, outcome.OutboxEntry));
 
-        var options = new UpdateOptions
-        {
-            ArrayFilters = [new BsonDocumentArrayFilterDefinition<BsonDocument>(PendingEntry)]
-        };
+        // MongoDB rejects an array filter that no update path uses. There are no decisions when every
+        // property was approved earlier, e.g. withdrawn after approval and resubmitted unchanged.
+        UpdateOptions options = new();
+        if (decisions.Count > 0)
+            options.ArrayFilters = [new BsonDocumentArrayFilterDefinition<BsonDocument>(PendingEntry)];
 
         var result = await _releases.UpdateOneAsync(filter, Update.Combine(updates), options, cancellationToken);
         return result.ModifiedCount == 1;

@@ -57,7 +57,7 @@ public class QcReleaseController : ControllerBase
             r.LatestNote?.Comment,
             r.Properties.ToDictionary(
                 p => p.Key,
-                p => p.Value.Select(e => new PropertyEntryResponse(e.Content, e.Revision, e.ReviewedAt, e.Approved, e.Comment)).ToList())));
+                p => p.Value.Select(e => new PropertyEntryResponse(e.Content, e.Revision, e.ReviewedAt, e.Approved, e.Comment, e.WithdrawnAt)).ToList())));
     }
 
     // A3.

@@ -17,4 +17,5 @@ public record ReleaseReviewResponse(
     string? LatestNote,
     Dictionary<string, List<PropertyEntryResponse>> Properties);
 
-public record PropertyEntryResponse(string? Content, int Revision, DateTime? ReviewedAt, bool? Approved, string? Comment);
+// WithdrawnAt is set when the release was withdrawn before the entry was reviewed.
+public record PropertyEntryResponse(string? Content, int Revision, DateTime? ReviewedAt, bool? Approved, string? Comment, DateTime? WithdrawnAt);
