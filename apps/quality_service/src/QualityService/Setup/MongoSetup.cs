@@ -25,7 +25,10 @@ public static class MongoSetup
         return services;
     }
 
-    // Runs after Build(): needs the finished service provider.
+    // Runs after Build(): needs the finished service provider, and before RunAsync(), so the RabbitMQ
+    // consumer never starts without MongoDB. QC cannot work without it: failing here leaves new
+    // submissions waiting in the queue instead of sending them to the DLQ after the retry limit (#40).
+    // The ping waits up to the driver's server selection timeout (30 s), and compose restarts the service.
     public static async Task CheckMongoConnectionAsync(this WebApplication app)
     {
         IMongoDatabase database = app.Services.GetRequiredService<IMongoDatabase>();
@@ -39,8 +42,9 @@ public static class MongoSetup
         }
         catch (Exception ex)
         {
-            // Log only: Postgres still serves the existing endpoints until #15 moves them to MongoDB.
-            Log.Warning(ex, "MongoDB not reachable: {Database}", databaseName);
+            Log.Fatal(ex, "MongoDB not reachable: {Database}. Stopping QualityService", databaseName);
+            await Log.CloseAndFlushAsync();
+            throw;
         }
     }
 }
