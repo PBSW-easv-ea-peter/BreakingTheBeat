@@ -33,6 +33,19 @@ public class PostgresRoleServiceTests
     }
 
     [Fact]
+    public async Task OverrideSet_ReturnsOverriddenRole_OnlyInsideScope()
+    {
+        var service = Build(httpContext: null);
+
+        using (DatabaseRoleOverride.Use(DatabaseRoleOverride.QcEventConsumer))
+        {
+            Assert.Equal("app_qc_event_consumer", await service.GetDatabaseRole());
+        }
+
+        Assert.Equal("app_anon", await service.GetDatabaseRole());
+    }
+
+    [Fact]
     public async Task WorkerKeyHeader_AnonymousRequest_DoesNotGrantBackgroundWorker()
     {
         // Regression for #22: headeren må ikke kunne vælge DB-rollen.
