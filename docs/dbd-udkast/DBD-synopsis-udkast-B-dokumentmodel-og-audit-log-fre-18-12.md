@@ -1,6 +1,6 @@
 # DBD-synopsis, udkast B: QC's reviews og historik som dokumenter
 
-> **Status:** Udkast skrevet af Claude fre 18/12. Det er ikke gruppens tekst endnu. Problemformuleringen er et forslag, og alle resultater mangler (**[måles]**). Udkastet bygger på master efter merge af #35 (returevent-forbruger) og #37 (QC-review i MongoDB), commit: **[indsættes efter merge]**, og på `docs/QC_dokumentmodel.md` (Peter).
+> **Status:** Udkast skrevet af Claude fre 18/12. Det er ikke gruppens tekst endnu. Problemformuleringen er et forslag. Resultaterne i afsnit 5 er målt og indsat man 28/12, og hypoteserne er uændrede fra 18/12. Konklusionen bygger på Peters udkast og skal godkendes af gruppen. Udkastet bygger på master efter merge af #35 (returevent-forbruger) og #37 (QC-review i MongoDB), commit `2862705`, og på `docs/QC_dokumentmodel.md` (Peter).
 
 Gruppe: Ea Overvad, Peter Ilsted Bech, Sander Elgaard Andersen · Databases for Developers · Aflevering 4. januar 2027
 
@@ -18,9 +18,9 @@ Tidligere havde QC én flad, relationel tabel (`ReleaseQcQueueItem`: titel, vers
 
 ## 3. Teori
 
-**Modellering efter adgangsmønstre.** En relationel model normaliseres for at undgå redundans, og forespørgslerne må så samle data med joins. En dokumentmodel formes efter, hvordan data læses og skrives: det, der læses sammen, gemmes sammen (indlejring), og det, der deles mellem mange, refereres [5]. Et fleksibelt skema betyder også, at et dokument kun har de felter, det bruger, og ikke en række `NULL`-kolonner.
+**Modellering efter adgangsmønstre.** En relationel model normaliseres for at undgå redundans, og forespørgslerne må så samle data med joins. En dokumentmodel formes efter, hvordan data læses og skrives: det, der læses sammen, gemmes sammen (indlejring), og det, der kan eksistere uden sin forælder, kan refereres [5]. Et fleksibelt skema betyder også, at et dokument kun har de felter, det bruger, og ikke en række `NULL`-kolonner.
 
-**Atomicitet.** I MongoDB er en skrivning til ét dokument atomisk. Transaktioner over flere dokumenter kræver et replica set [3, 6], og vores compose-opsætning kører standalone. Relationelt får man atomicitet over flere tabeller med en ACID-transaktion [4].
+**Atomicitet.** I MongoDB er en skrivning til ét dokument atomisk [5]. Transaktioner over flere dokumenter kræver et replica set [3, 6], og vores compose-opsætning kører standalone. Relationelt får man atomicitet over flere tabeller med en ACID-transaktion [4].
 
 **Audit-log.** Historik kan gemmes i en separat audit-tabel (fx udfyldt af en trigger, W37) eller som en append-only model, hvor tidligere poster aldrig ændres. Det er Patricks emneforslag 13 ("Who changed the wiki page?").
 
@@ -49,21 +49,59 @@ Tidligere havde QC én flad, relationel tabel (`ReleaseQcQueueItem`: titel, vers
 
 ## 5. Analyse og resultater
 
+Den relationelle model blev `releases`, append-only `property_entries` med `revision` og en `outbox`-tabel. De samme genererede data blev lagt i PostgreSQL 17 og MongoDB 8.0 med 10.000 og 100.000 releases (49.254 og 493.112 poster), og begge gav samme svar på forespørgslerne. Afvisninger pr. felt er tilføjet efter hypoteserne for at få et spørgsmål på tværs af releases, hvor dokumentmodellen forventes at stå svagt.
+
+**Svartid og plan ved 100.000 releases** (median, målt i klienten):
+
 | Måling | MongoDB | PostgreSQL |
 |---|---|---|
-| A1 svartid / plan | [måles] | [måles] |
-| A6 svartid / plan | [måles] | [måles] |
-| A3 antal skrivninger | 1 (`updateOne`) | [måles] |
+| A1 kø uden index | 43,94 ms, `COLLSCAN` af alle dokumenter | 10,23 ms, `Seq Scan` af alle releases |
+| A1 kø med index | 1,66 ms, 20 dokumenter læst | 1,54 ms, 20 releases + 60 opslag i `property_entries` |
+| A6 historik for én release | 1,10 ms, 1 dokument læst | 1,04 ms, 5 rækker læst |
+| Afvisninger pr. felt, alle releases | 743,32 ms, alle dokumenter foldes ud | 33,82 ms, parallel `Seq Scan` af alle poster |
 
-**Fund i koden, der skal med i analysen:**
-- **Withdraw er en statusændring, ikke en sletning.** Status bliver `Withdrawn`, og poster, der stadig afventede, lukkes med `withdrawnAt` uden afgørelse. Var QC kun en projektion, kunne dokumentet slettes og bygges igen fra MusicCatalog. Det kan det ikke, fordi det også er en audit-log: afgørelser og kommentarer findes kun i QC.
-- **Status er en afledt værdi**, der skal holdes i sync. Det sker i samme `updateOne` som afgørelsen, så den ikke kan glide fra historikken.
-- **Dokumentet vokser** med hver indsendelse. Ved få indsendelser pr. release er det ufarligt, men det er værd at nævne.
-- Kun 3 felter og ingen tracks er bygget, så modellens svære del (mange-til-mange mellem releases og tracks og et review, der rammer flere dokumenter) er ikke afprøvet.
+**Atomicitet og samtidighed (A3):**
+
+| Måling | MongoDB | PostgreSQL |
+|---|---|---|
+| Antal skrivninger | 1 (`updateOne`) | 3 i én transaktion |
+| Fejl midt i et samlet review | Konsistent | Konsistent (rollback) |
+| Fejl midt i et opdelt review | Inkonsistent | Inkonsistent |
+| To samtidige reviews | 200 af 200 med præcis én vinder | 200 af 200 med præcis én vinder |
+
+**Sen afvisning af 100 godkendte og 100 tilbagetrukne releases (H3).** Hvad blev ændret, når betingelserne i opdateringen blev fjernet?
+
+| Betingelser | MongoDB | PostgreSQL |
+|---|---|---|
+| Revision, status og afventende post (som bygget) | Intet | Intet |
+| Kun afventende post (`$[p]`) | Status og event, ikke historikken | Status og event, ikke historikken |
+| Ingen | Alt | Alt på de godkendte. De tilbagetrukne blev afvist af en constraint |
+| Ingen, men med validator i MongoDB | Alt på de godkendte. De tilbagetrukne blev afvist | – |
+
+**Hypoteserne holdt op mod resultatet:**
+- **H1 holder.** Med index er A1 lige hurtig, og svartiden vokser ikke fra 10.000 til 100.000 releases. `$slice` forhindrer ikke, at indexet bruges. Forskellen ligger i forespørgslen, hvor PostgreSQL skal slå tre felter op pr. release.
+- **H2 holder, men fordelen er mindre end forventet.** PostgreSQL er lige så konsistent med en transaktion, og MongoDB bliver inkonsistent, så snart reviewet deles i to skrivninger. Det afgørende er, om reviewet er én atomisk enhed, ikke hvilken database der bruges.
+- **H3 holder kun for historikken.** `$[p]` beskyttede alle afgjorte og tilbagetrukne poster, men status blev overskrevet, og outboxen fik et forkert returevent. Filteret på revision og status er derfor også nødvendigt. Beskyttelsen er ikke en fordel ved dokumentmodellen, for samme betingelse i SQL gav samme resultat. Hverken en `CHECK`-constraint eller en validator opdager, at en godkendelse ændres til en afvisning, fordi de kun ser den nye værdi.
+
+**Prisen, som hypoteserne ikke dækkede:** Afvisninger pr. felt var ca. 9 gange langsommere i MongoDB ved 10.000 releases og ca. 22 gange ved 100.000.
+
+**Modellens grænser:**
+- **`status` er en afledt værdi**, der skal holdes i sync. Det sker i samme `updateOne` som afgørelsen.
+- **Dokumentet kan ikke genskabes fra MusicCatalog**, fordi afgørelser og kommentarer kun findes i QC. Withdraw er derfor en statusændring og ikke en sletning.
+- **Dokumentet vokser** med hver indsendelse. Det er ufarligt ved få indsendelser, men data uden øvre grænse bør ligge for sig selv [5].
+- **Tracks er ikke bygget.** I designet har hvert track sit eget dokument, så et review af en release med tracks rammer flere dokumenter og er ikke længere atomisk med ét `updateOne`.
+
+**Forbehold:** Ca. 1 ms af hver svartid er driver og netværk, så små forskelle betyder intet. Data er syntetiske og ligger i hukommelsen. MongoDB's samlede review fejlede ved, at serveren afviste opdateringen, og de øvrige ved, at klienten afbrød mellem to skrivninger. Nedbrud i databaserne og skrivehastighed er ikke målt.
 
 ## 6. Konklusion
 
-[Skrives efter målingerne.] Forventningen er, at dokumentmodellen passer godt til QC, fordi det, der læses og skrives sammen, ligger i ét dokument, og fordi historikken følger med gratis. Prisen er afledte værdier, der skal holdes i sync, og at atomiciteten stopper ved dokumentets grænse (tracks).
+Vi forventede, at ét dokument pr. release ville samle data og audit-log atomisk og give hurtigere opslag, bedre dataintegritet og en enkel måde at genbruge tracks på.
+
+Målingerne viste noget andet. Med index er køen og historikken lige hurtige i de to databaser, og på tværs af releases er MongoDB ca. 22 gange langsommere. Dataintegriteten er heller ikke bedre: Begge kan håndhæve de samme regler, og i begge afhænger beskyttelsen af afgørelserne af vores egen opdatering. Tracks er ikke bygget, så den forventning er ikke afprøvet.
+
+Tilbage står enkelheden: Et review er ét dokument og én skrivning, hvor PostgreSQL kræver tre skrivninger i en transaktion. **Vi beholder MongoDB**, fordi QC reviewer én release ad gangen, og det er netop den arbejdsgang, dokumentet er formet efter. Hastighed og sikkerhed er ikke grunden, og PostgreSQL ville have været et lige så gyldigt valg.
+
+Spørgsmål på tværs af releases er rapporter og ikke en del af et review. Ved 100.000 releases tager rapporten under et sekund. Bliver det for langsomt, kan afvisninger tælles løbende, men det er ikke afprøvet og giver endnu en afledt værdi at holde i sync. Næste skridt er tracks, for der viser det sig, om enkelheden holder, når et review rammer flere dokumenter.
 
 ## Referencer
 
@@ -71,7 +109,7 @@ Tidligere havde QC én flad, relationel tabel (`ReleaseQcQueueItem`: titel, vers
 - [2] (bruges ikke i B. Nummeret er beholdt, så det passer med udkast A)
 - [3] MongoDB: *Replica set*-dokumentation. DBD W46.
 - [4] DBD W45: *Transactions og locking* (samlet PDF).
-- [5] DBD W40: NoSQL-databaser. **[Kilden skal findes: W40-mappen har kun vores labresultater]**
+- [5] MongoDB: *Best Practices for Data Modeling in MongoDB* (Database Manual). https://www.mongodb.com/docs/manual/data-modeling/concepts/embedding-vs-references/, læst 28/12-2026.
 - [6] MongoDB: *Write Concern*. DBD W46.
 
 ---
