@@ -1,6 +1,6 @@
-﻿using MediatR;
-using MusicQualityControl.Domain.ReadModels;
+using MediatR;
+using MusicQualityControl.Domain.Reviews;
 
 namespace MusicQualityControl.Features.GetQcQueue;
 
-public record GetQcQueueQuery() : IRequest<List<ReleaseQcQueueItem>>;
+public record GetQcQueueQuery(ReleaseReviewStatus? Status) : IRequest<List<ReleaseReview>>;

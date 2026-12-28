@@ -1,32 +1,50 @@
-﻿using MediatR;
-using MusicQualityControl.Domain.ReadModels;
+using MediatR;
+using MusicQualityControl.Domain.Reviews;
+using MusicQualityControl.Features.Reviews;
 
 namespace MusicQualityControl.Features.SubmitReleaseToQc;
 
+// A4: a ReleaseSubmitted event creates the review document or adds the new submission to it.
 public class SubmitReleaseToQcHandler : IRequestHandler<SubmitReleaseToQcCommand>
 {
-    private readonly IReleaseQcQueueItemRepository _repository;
+    private readonly IReleaseReviewRepository _repository;
 
-    public SubmitReleaseToQcHandler(IReleaseQcQueueItemRepository repository)
+    public SubmitReleaseToQcHandler(IReleaseReviewRepository repository)
     {
         _repository = repository;
     }
 
     public async Task Handle(SubmitReleaseToQcCommand request, CancellationToken cancellationToken)
     {
-        // Events are delivered at least once, so the same release can arrive twice.
-        if (await _repository.ExistsByReleaseIdAsync(request.ReleaseId))
+        var incoming = new Dictionary<string, string?>
         {
+            [ReleaseProperties.Title] = request.Title,
+            [ReleaseProperties.Version] = request.Version,
+            [ReleaseProperties.Ean] = request.EAN
+        };
+        var now = DateTime.UtcNow;
+
+        var existing = await _repository.GetAsync(request.ReleaseId, cancellationToken);
+
+        if (existing is null)
+        {
+            // False = a parallel delivery of the same event created it. Nothing to do.
+            await _repository.InsertAsync(
+                ReleaseReviewRules.NewReview(request.ReleaseId, request.Revision, incoming, now),
+                cancellationToken);
             return;
         }
 
-        ReleaseQcQueueItem item = ReleaseQcQueueItem.Create(
-            request.ReleaseId,
-            request.Title,
-            request.Version,
-            request.EAN
-        );
+        // Events are delivered at least once: same or older revision = already handled.
+        if (existing.CurrentRevision >= request.Revision)
+            return;
 
-        await _repository.AddAsync(item);
+        await _repository.AddSubmissionAsync(
+            request.ReleaseId,
+            request.Revision,
+            ReleaseReviewRules.StatusOnResubmission(existing),
+            now,
+            ReleaseReviewRules.EntriesToPush(existing, incoming, request.Revision),
+            cancellationToken);
     }
 }

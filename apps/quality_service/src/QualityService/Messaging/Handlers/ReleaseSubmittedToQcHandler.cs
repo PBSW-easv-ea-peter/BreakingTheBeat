@@ -17,6 +17,7 @@ public class ReleaseSubmittedToQcHandler : IIntegrationEventHandler<ReleaseSubmi
     {
         SubmitReleaseToQcCommand command = new(
             integrationEvent.ReleaseId,
+            integrationEvent.Revision,
             integrationEvent.Title,
             integrationEvent.Version,
             integrationEvent.EAN);
