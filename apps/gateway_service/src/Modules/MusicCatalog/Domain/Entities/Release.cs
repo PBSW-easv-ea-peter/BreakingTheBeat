@@ -15,6 +15,10 @@ namespace MusicCatalogContext.Domain.Entities
 
         public ReleaseStatus Status { get; set; } = ReleaseStatus.Draft;
 
+        // Counts the submissions to QC. QC's decisions refer to it, so an old or repeated
+        // decision can be recognised (ADR 0003 and 0004).
+        public int Revision { get; private set; }
+
         public Guid GenreId { get; private set; }
         public Genre Genre { get; private set; }
 
@@ -184,8 +188,31 @@ namespace MusicCatalogContext.Domain.Entities
 
         public void SubmitToQc()
         {
+            Revision++;
             AddDomainEvent(new ReleaseSubmittedToQcEvent(Id, Title));
             Status = ReleaseStatus.ReadyForQc;
+        }
+
+        // Applies QC's decision for one submission. QC's decision is final per revision (ADR 0004),
+        // so it is only accepted while the release waits for QC and the revision is the current one.
+        // Returns false for a duplicate or a decision on an older revision: the caller acks and logs.
+        public bool ApplyQcDecision(int revision, QcDecision decision)
+        {
+            if (revision != Revision)
+                return false;
+
+            if (Status is not (ReleaseStatus.ReadyForQc or ReleaseStatus.InQc))
+                return false;
+
+            Status = decision switch
+            {
+                QcDecision.Approved => ReleaseStatus.Approved,
+                // Returned for fixes = a draft again: the creator edits and resubmits (new revision).
+                QcDecision.ReturnedForFixes => ReleaseStatus.Draft,
+                _ => throw new ArgumentOutOfRangeException(nameof(decision), decision, "Unknown QC decision")
+            };
+
+            return true;
         }
 
         public void WithdrawFromQc()

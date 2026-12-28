@@ -164,7 +164,10 @@ public partial class EditRelease
             var response = await Http.PostAsync($"api/Release/{Id}/withdraw", null);
 
             if (response.IsSuccessStatusCode)
-                _successMessage = "Release withdrawn from QC.";
+            {
+                _model.Status = ReleaseStatusDto.Draft;
+                _successMessage = "Release withdrawn from QC. You can edit it again.";
+            }
             else
                 _errorMessage = "Could not withdraw release.";
         }

@@ -62,6 +62,11 @@ namespace MusicCatalogContext.Infrastructure.Repositories
                 .FirstOrDefaultAsync(r => r.Id == id);
         }
 
+        public async Task<Release?> GetForStatusChangeAsync(Guid id)
+        {
+            return await _context.Releases.FirstOrDefaultAsync(r => r.Id == id);
+        }
+
         public async Task<bool> UpdateAsync(Release entity)
         {
             var existingRelease = await _context.Releases.FirstOrDefaultAsync(t => t.Id == entity.Id);

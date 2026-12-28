@@ -44,6 +44,7 @@
     <ProjectReference Include="..\Modules\MusicQualityControl\MusicQualityControl.csproj" />
     <ProjectReference Include="..\Modules\PodcastCatalog\PodcastCatalog.csproj" />
     <ProjectReference Include="..\Modules\UserManagement\UserManagement.csproj" />
+    <ProjectReference Include="..\..\..\shared\src\RabbitMqMessaging\RabbitMqMessaging.csproj" />
   </ItemGroup>
 
 </Project>
