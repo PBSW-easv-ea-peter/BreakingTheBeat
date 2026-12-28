@@ -1,6 +1,6 @@
 # DBD-synopsis, udkast C: Begge sider af CQRS i QC-flowet
 
-> **Status:** Udkast skrevet af Claude fre 18/12. Det kombinerer udkast A (outbox-tabellen) og B (dokumentmodellen). Det er ikke gruppens tekst endnu. Problemformuleringen er et forslag, og alle resultater mangler (**[måles]**). Det bygger på master efter merge af #35 (returevent-forbruger) og #37 (QC-review i MongoDB), commit: **[indsættes efter merge]**. Punkt 2 kræver, at der bygges en relationel QC-model at sammenligne med.
+> **Status:** Udkast skrevet af Claude fre 18/12. Det kombinerer udkast A (outbox-tabellen) og B (dokumentmodellen). Det er ikke gruppens tekst endnu. Problemformuleringen er et forslag, og resultaterne til punkt 2 og 3 mangler (**[måles]**). Punkt 1 er målt 22/12. Det bygger på master efter merge af #35 (returevent-forbruger) og #37 (QC-review i MongoDB), commit: **[indsættes efter merge]**. Punkt 2 kræver, at der bygges en relationel QC-model at sammenligne med.
 
 Gruppe: Ea Overvad, Peter Ilsted Bech, Sander Elgaard Andersen · Databases for Developers · Aflevering 4. januar 2027
 
@@ -28,7 +28,7 @@ De to sider bruges meget forskelligt. Skrivesiden har mange skrivninger og én f
 
 ## 4. Metode
 
-**Punkt 1, skrivesiden.** Pollingforespørgslen (`OutboxRepository.GetPendingAsync`) er `WHERE "ProcessedOnUtc" IS NULL ORDER BY "OccurredOnUtc" LIMIT 20`. Tabellen har kun primærnøglen som index, og rækker stemples i stedet for at blive slettet. Outbox-tabellen fyldes med 10.000, 100.000 og 1.000.000 behandlede rækker (genererede data) og 20 ventende. Forespørgslen måles med `EXPLAIN ANALYZE` før og efter et partial index på `"OccurredOnUtc"` med `WHERE "ProcessedOnUtc" IS NULL`.
+**Punkt 1, skrivesiden.** Pollingforespørgslen (`OutboxRepository.GetPendingAsync`) er `WHERE "ProcessedOnUtc" IS NULL ORDER BY "OccurredOnUtc" LIMIT 20`. Tabellen har kun primærnøglen som index, og rækker stemples i stedet for at blive slettet. Outbox-tabellen fyldes med 10.000, 100.000 og 1.000.000 behandlede rækker (genererede data) og 20 ventende. Forespørgslen måles med `EXPLAIN ANALYZE` før og efter et partial index på `"OccurredOnUtc"` med `WHERE "ProcessedOnUtc" IS NULL` (PostgreSQL 17 i Docker, `VACUUM ANALYZE` før måling, median af 5 kørsler).
 
 **Punkt 2, læsesiden.** Den relationelle QC-model (`releases`, `property_entries` med én række pr. felt og indsendelse) bygges i PostgreSQL med de samme genererede data som i MongoDB: 10.000 releases med 1–5 indsendelser hver. To adgangsmønstre sammenlignes:
 - **A1, køen pr. status** (den hyppigste forespørgsel): forespørgsel, plan og svartid. I MongoDB er det `find({status})` med `$slice: -1` pr. felt og index på `{status, submittedAt}`. Relationelt kræver det et join til den seneste post pr. felt.
@@ -46,6 +46,8 @@ De to sider bruges meget forskelligt. Skrivesiden har mange skrivninger og én f
 ## 5. Analyse og resultater
 
 Måleresultaterne står i bilag A–C. [Analysen skrives efter målingerne.] Den forventede analyse er:
+
+**Punkt 1 er målt, og H1 holder.** Uden index vokser tiden fra 2,08 ms ved 10.000 behandlede rækker til 76,8 ms ved 1 mio., selv om kun 20 rækker venter. Med partial index er den 0,11–0,12 ms ved alle tre størrelser, og planen skifter fra seq scan og sortering til index scan. Ved 1 mio. rækker falder antallet af læste sider fra 24.394 til 2, og indexet fylder 16 kB mod tabellens 191 MB. Data er syntetiske og målt på én maskine, så det er forholdet mellem tallene, der er resultatet.
 
 **Skrivesiden** passer til en relationel database: én fast, smal forespørgsel, ACID sammen med releasen og et partial index, der holder forespørgslen billig, uanset hvor længe systemet har kørt. Indexet koster lidt ved hver skrivning, fordi rækken skal ind i indexet og ud igen, når den stemples, men det er lille, fordi kun ventende rækker er med.
 
@@ -79,9 +81,9 @@ Måleresultaterne står i bilag A–C. [Analysen skrives efter målingerne.] Den
 
 | Behandlede rækker | Uden index (plan / tid) | Med partial index (plan / tid) |
 |---|---|---|
-| 10.000 | [måles] | [måles] |
-| 100.000 | [måles] | [måles] |
-| 1.000.000 | [måles] | [måles] |
+| 10.000 | Seq scan + sort / 2,08 ms | Index scan / 0,11 ms |
+| 100.000 | Seq scan + sort / 21,2 ms | Index scan / 0,11 ms |
+| 1.000.000 | Parallel seq scan + sort / 76,8 ms | Index scan / 0,12 ms |
 
 **B. Læsesiden: MongoDB vs. PostgreSQL**
 
@@ -124,4 +126,4 @@ Måleresultaterne står i bilag A–C. [Analysen skrives efter målingerne.] Den
 
 **Skåret fra i forhold til A og B:** samtidige workers og `SKIP LOCKED` (A: F4), burst (A: F3) og historikforespørgslen (B: A6). Det kan bruges som svar, hvis der spørges ind til eksamen.
 
-**Hvis tiden bliver knap:** Punkt 1 og 3 kan køres uden den relationelle QC-model. Punkt 2 kan skrives ud fra designet (`QC_dokumentmodel.md`) og blive en perspektivering, men så falder F2 og en del af V1/F1.
+**Hvis tiden bliver knap:** Punkt 1 er målt, og punkt 3 kan køres uden den relationelle QC-model. Punkt 2 kan skrives ud fra designet (`QC_dokumentmodel.md`) og blive en perspektivering, men så falder F2 og en del af V1/F1.
