@@ -34,16 +34,16 @@ Forbrugeren (`QualityControlEventConsumer`) bruger manuel ack (`autoAck: false`)
 | Ukendt release | ack + log (warning) | Bliver ikke bedre af at prøve igen. |
 | Ukendt routing key eller ugyldig payload | nack uden requeue → `gateway.quality-control.dlq` | Fejlen er i beskeden, ikke i forbrugeren. Den ligger klar til fejlsøgning. |
 | `DbUpdateConcurrencyException` | nack med requeue, straks | Konflikten er løst, når beskeden kommer igen: aggregatet ser den nye status. |
-| Anden fejl (fx databasen nede) | vent 5 s, nack med requeue | Forbigående fejl. Pausen forhindrer, at beskeden kører i ring med fuld fart. |
+| Anden fejl (fx databasen nede) | vent 5 s, nack med requeue | Forbigående fejl. Pausen forhindrer, at beskeden kører i ring med fuld fart. Efter loftet går beskeden til DLQ (se nedenfor). |
 | Servicen lukker ned | nack med requeue | En anden replika eller næste opstart tager den. |
 
-Der er **ingen øvre grænse** for retry ved forbigående fejl: beskeden bliver i køen, til databasen er tilbage. Det er bevidst, fordi en afgørelse fra QC ikke må gå tabt, og fordi ugyldige beskeder allerede sorteres fra til DLQ. Prisen er, at en fejl, der *ikke* er forbigående (fx en bug i handleren), får beskeden til at gå i ring hvert 5. sekund, og med prefetch 10 kan den holde andre beskeder tilbage. Det ses i loggen (`LogHandlerFailed` på error-niveau). En mulig forbedring er en tæller (fx `x-delivery-count` på en quorum queue) med dead-letter efter N forsøg.
+**Loft for retries (#40):** køen er en quorum queue med `x-delivery-limit = 5`. Efter første levering plus 5 genleveringer (ca. 30 s med 5 s pause) dead-letter'er RabbitMQ selv beskeden til DLQ med `x-first-death-reason = delivery_limit`. Forbrugeren ændres ikke. Prisen: er databasen nede længere end loftet, havner afgørelserne i DLQ i stedet for at vente. De er ikke tabt, men skal flyttes tilbage manuelt (shovel eller management-UI'et). Uden loft ville en fejl, der *ikke* er forbigående (fx en bug i handleren), gå i ring hvert 5. sekund for altid. En genleveret besked kommer stadig forrest i køen, så den bremser andre beskeder, men nu kun i begrænset tid.
 
 ## Konsekvenser
 - ✅ Invarianterne bliver i `Release` (DDD), som i resten af MusicCatalog.
 - ✅ Ingen ProcessedEvents-tabel i MusicCatalog: status + revision afgør, om afgørelsen er brugt.
 - ✅ Ingen *lost update* mellem forbruger-replikaer.
-- ⚠️ Konflikter og forbigående fejl løses med requeue uden øvre grænse (se *Retry*).
+- ⚠️ Konflikter og forbigående fejl løses med requeue, højst 5 gange. Derefter DLQ og manuel genafspilning (se *Retry*).
 - ⚠️ QC skal selv sikre, at der kun sendes én afgørelse pr. revision.
 - ⚠️ `xmin` gælder alle skrivninger til `Release`, også HTTP-handlerne (`UpdateReleaseHandler`, `WithdrawReleaseHandler`). En konflikt dér giver `DbUpdateConcurrencyException`, som `ExceptionHandlingMiddleware` mapper til 409 Conflict.
 - ✅ En release kan ikke redigeres fra indsendelse (`ReadyForQc`) til afgørelse, så QC afgør altid præcis det indhold, der hører til revisionen.
