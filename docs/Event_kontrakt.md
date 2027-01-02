@@ -28,7 +28,7 @@ Exchange `btb.music-catalog` (topic, durable).
 | Event (klasse) | Routing key | Felter | Hvornår |
 |---|---|---|---|
 | `ReleaseSubmittedToQcEvent` | `music-catalog.release.submitted-to-qc` | `ReleaseId`, `Title`, `Version` (tekst, fx "Radio edit", nullable), `EAN` (nullable). **#37:** + `Revision` (int) | En release oprettes eller opdateres til `ReadyForQc`. Sendes ikke igen, hvis den allerede er `ReadyForQc`. |
-| `ReleaseWithdrawnFromQcEvent` | `music-catalog.release.withdrawn-from-qc` | `ReleaseId` | `POST /api/Release/{id}/withdraw`, når status er `ReadyForQc` eller `InQc` (status → `Draft`), eller når en release, der ikke er `Draft`, slettes. |
+| `ReleaseWithdrawnFromQcEvent` | `music-catalog.release.withdrawn-from-qc` | `ReleaseId` | `POST /api/Release/{id}/withdraw`, når status er `ReadyForQc` eller `InQc` (status → `Draft`), eller når en release slettes, som ikke er `Draft`, eller som har været indsendt (`Revision > 0`, fx en kladde, QC har returneret). |
 
 `ReleaseId` er nøglen hos modtageren. EAN bruges ikke som nøgle, fordi den kan mangle eller være forkert og netop skal kunne rettes i QC.
 
@@ -39,7 +39,7 @@ Kø `quality-service.music-catalog` (durable) med dead-letter-kø `quality-servi
 | Situation | master | PR #37 |
 |---|---|---|
 | Indsendelse af en release, QC allerede har | Gør intet, ack (tjekker kun `ReleaseId`). En genindsendelse kan derfor ikke skelnes fra en dublet. | Ignoreres, hvis `Revision` ≤ den gemte. Højere `Revision` = genindsendelse. |
-| Tilbagetrækning | Slet releasen i QC og ack. Findes den ikke, ack'es den også. | Som master. |
+| Tilbagetrækning | Slet releasen i QC og ack. Findes den ikke, ack'es den også. | Status → `Withdrawn` og `withdrawnAt` sættes. Dokumentet og historikken bevares. Ukendt eller allerede trukket tilbage: ack. |
 | Ukendt routing key, ugyldig JSON eller `null` | nack uden requeue → DLQ. | Som master. |
 | Anden fejl (fx databasen nede) | Vent 5 s, nack med requeue. Efter 5 genleveringer → DLQ (quorum queue, `x-delivery-limit`, #40). | Som master. |
 
@@ -88,5 +88,5 @@ Detaljerne står i ADR 0004 (*Retry*).
 - **Navne uden modtager** (`ReleaseSubmitted`/`ReleaseWithdrawn`, ADR 0001). Koden hedder stadig `…ToQc`/`…FromQc`.
 - **Artist og type i payloaden** (ADR 0002).
 - **Sekvensnummer pr. release** til rækkefølge. `Revision` stiger kun ved indsendelse, og tilbagetrækningen har ingen revision. Et sent withdraw kan derfor ikke genkendes som forældet (ADR 0003, konsekvenser).
-- **`WithdrawRequested` → QC afgør** (gruppen 11/12). I dag sletter QC bare releasen.
-- **Trace-propagering** (`traceparent`) gennem outboxen.
+- **`WithdrawRequested` → QC afgør** (gruppen 11/12). I dag markerer QC bare releasen som `Withdrawn`.
+- **Øvre grænse for retries** og **trace-propagering** (`traceparent`) gennem outboxen.

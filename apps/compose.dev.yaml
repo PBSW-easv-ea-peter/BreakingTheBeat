@@ -48,6 +48,8 @@ services:
     build:
       context: .
       dockerfile: quality_service/Dockerfile
+    # Stops at startup if MongoDB is not reachable (MongoSetup.CheckMongoConnectionAsync), so try again.
+    restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8081

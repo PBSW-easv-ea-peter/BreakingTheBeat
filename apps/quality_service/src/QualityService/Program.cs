@@ -89,6 +89,7 @@ namespace QualityService
 
             // Repositories
             builder.Services.AddScoped<IReleaseQcQueueItemRepository, ReleaseQcQueueItemRepository>();
+            builder.Services.AddScoped<MusicQualityControl.Features.Reviews.IReleaseReviewRepository, MusicQualityControl.Infrastructure.Mongo.MongoReleaseReviewRepository>();
 
             // MediatR
             builder.Services.AddMediatR(cfg =>
